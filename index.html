@@ -1,0 +1,3888 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="Game Poker Texas Hold'em 3D phiên bản Mobile Web luyện tập với nhiều đối thủ AI thông minh, bảng xếp hạng và trợ lý AI Coach." />
+  <title>Royal 3D Poker — AI Trainer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0e11;
+      color: #f3f1ec;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient casino lounge background */
+    .app-shell {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(ellipse 85% 55% at 50% 42%, rgba(28, 74, 58, 0.34) 0%, rgba(13, 18, 22, 0.92) 62%, #080a0d 100%);
+      overflow: hidden;
+    }
+
+    /* Top Navigation Bar */
+    .top-bar {
+      position: relative;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      padding-top: max(8px, env(safe-area-inset-top));
+      background: linear-gradient(180deg, rgba(8, 10, 13, 0.94) 0%, rgba(8, 10, 13, 0.62) 100%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(10px);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(145deg, #d8b263 0%, #9b7329 100%);
+      color: #12100b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 245, 210, 0.65);
+      flex-shrink: 0;
+    }
+
+    .brand-info {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+      min-width: 0;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: #f6efe0;
+      white-space: nowrap;
+    }
+
+    /* Live Hero Net Profit / Loss Pill */
+    .pnl-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background: rgba(255, 255, 255, 0.08);
+      color: #c9d2ce;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: background 0.3s ease, color 0.3s ease, border-color 0.3s ease, transform 0.25s ease;
+    }
+
+    .pnl-pill.positive {
+      background: rgba(46, 184, 114, 0.18);
+      color: #67e8a8;
+      border-color: rgba(66, 200, 134, 0.4);
+    }
+
+    .pnl-pill.negative {
+      background: rgba(224, 82, 92, 0.18);
+      color: #ff8a92;
+      border-color: rgba(224, 82, 92, 0.4);
+    }
+
+    .pnl-pill.bump {
+      transform: scale(1.12);
+    }
+
+    .brand-meta {
+      font-size: 10.5px;
+      color: #9ca7a3;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e6e2d8;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn.active {
+      background: rgba(212, 173, 92, 0.22);
+      border-color: rgba(212, 173, 92, 0.55);
+      color: #f4d68c;
+    }
+
+    .icon-btn.square {
+      width: 30px;
+      padding: 0;
+    }
+
+    /* Coach / Equity Strip */
+    .trainer-strip {
+      position: relative;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 12px;
+      background: rgba(13, 18, 22, 0.84);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+      flex-shrink: 0;
+      transition: max-height 0.25s ease, opacity 0.2s ease, padding 0.2s ease;
+    }
+
+    .trainer-strip.hidden {
+      max-height: 0;
+      opacity: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      overflow: hidden;
+      border-bottom: none;
+    }
+
+    .equity-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .hand-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: #f2d58b;
+      background: rgba(212, 173, 92, 0.14);
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 140px;
+    }
+
+    .equity-bar-wrap {
+      flex: 1;
+      min-width: 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .equity-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #aeb8b4;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .equity-track {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .equity-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #d97757 0%, #e0b453 50%, #37b679 100%);
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .coach-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(55, 182, 121, 0.45);
+      background: rgba(55, 182, 121, 0.16);
+      color: #7ee3b0;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .coach-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* 3D Poker Stage */
+    .stage-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1000px;
+      perspective-origin: 50% 44%;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .camera-rig {
+      position: relative;
+      width: min(94vw, 500px);
+      height: min(64vh, 520px);
+      transform-style: preserve-3d;
+      transform: rotateX(23deg) translateY(-6px);
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .camera-rig.view-top {
+      transform: rotateX(6deg) translateY(0px) scale(0.96);
+    }
+
+    .camera-rig.view-low {
+      transform: rotateX(33deg) translateY(-14px) scale(1.03);
+    }
+
+    /* 3D Oval Table Construction */
+    .table-3d {
+      position: absolute;
+      inset: 12% 7% 13% 7%;
+      transform-style: preserve-3d;
+    }
+
+    .table-shadow {
+      position: absolute;
+      inset: 14px -10px -26px -10px;
+      border-radius: 999px;
+      background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.35) 60%, transparent 78%);
+      transform: translateZ(-26px);
+      pointer-events: none;
+    }
+
+    .table-wood-skirt {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #3c2214 0%, #24130b 55%, #160b06 100%);
+      transform: translateZ(-16px) translateY(10px);
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.7);
+    }
+
+    .table-wood-rim {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: linear-gradient(145deg, #6e4126 0%, #442413 38%, #2a140a 72%, #522e19 100%);
+      padding: 10px;
+      box-shadow:
+        inset 0 2px 3px rgba(255, 224, 182, 0.28),
+        inset 0 -4px 8px rgba(0, 0, 0, 0.65),
+        0 8px 18px rgba(0, 0, 0, 0.55);
+      transform-style: preserve-3d;
+    }
+
+    .table-leather-rail {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #272220 0%, #171413 55%, #231e1c 100%);
+      padding: 11px;
+      box-shadow:
+        inset 0 3px 6px rgba(255, 255, 255, 0.12),
+        inset 0 -4px 10px rgba(0, 0, 0, 0.85),
+        0 2px 6px rgba(0, 0, 0, 0.6);
+      transform: translateZ(4px);
+      transform-style: preserve-3d;
+    }
+
+    .table-felt {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background:
+        radial-gradient(ellipse 75% 65% at 50% 42%, rgba(45, 134, 96, 0.88) 0%, rgba(20, 82, 58, 0.96) 58%, rgba(11, 49, 35, 1) 100%);
+      box-shadow:
+        inset 0 10px 26px rgba(0, 0, 0, 0.65),
+        inset 0 -6px 14px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      transform: translateZ(1px);
+    }
+
+    .table-felt::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0.14;
+      background-image:
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, transparent 1px, transparent 4px),
+        repeating-linear-gradient(-45deg, rgba(0,0,0,0.12) 0px, rgba(0,0,0,0.12) 1px, transparent 1px, transparent 4px);
+      pointer-events: none;
+    }
+
+    .table-bet-line {
+      position: absolute;
+      inset: 14px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(226, 193, 120, 0.28);
+      box-shadow: inset 0 0 12px rgba(226, 193, 120, 0.06);
+      pointer-events: none;
+    }
+
+    .table-watermark {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0.2;
+    }
+
+    .table-watermark-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      color: #e9d29b;
+      text-transform: uppercase;
+    }
+
+    .table-watermark-sub {
+      font-size: 9px;
+      letter-spacing: 0.18em;
+      color: #c8e5d8;
+      margin-top: 2px;
+      text-transform: uppercase;
+    }
+
+    /* Center Table Area: Pot + Community Cards */
+    .table-center {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      transform: translate(-50%, -50%) translateZ(14px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      z-index: 10;
+      width: 84%;
+      pointer-events: none;
+    }
+
+    .pot-display {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(8, 14, 12, 0.72);
+      border: 1px solid rgba(226, 193, 120, 0.38);
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pot-display.pot-pulse {
+      transform: scale(1.08);
+    }
+
+    .pot-chips-icon {
+      display: flex;
+      align-items: center;
+      height: 16px;
+    }
+
+    .mini-chip {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px dashed rgba(255, 255, 255, 0.78);
+      box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+      margin-left: -5px;
+    }
+    .mini-chip:first-child { margin-left: 0; }
+    .chip-red { background: #c83737; }
+    .chip-green { background: #22884f; }
+    .chip-black { background: #26292e; }
+    .chip-gold { background: #c7982c; }
+
+    .pot-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #b7c9c0;
+      letter-spacing: 0.04em;
+    }
+
+    .pot-amount {
+      font-size: 14px;
+      font-weight: 800;
+      color: #f6d98e;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Community Cards Row */
+    .community-cards {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 62px;
+      transform-style: preserve-3d;
+    }
+
+    .card-slot {
+      width: 44px;
+      height: 62px;
+      border-radius: 6px;
+      border: 1px dashed rgba(255, 255, 255, 0.14);
+      background: rgba(0, 0, 0, 0.14);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-style: preserve-3d;
+    }
+
+    /* 3D Playing Card — Smooth GPU transitions, NO re-trigger flicker */
+    .card-3d {
+      width: 44px;
+      height: 62px;
+      position: relative;
+      transform-style: preserve-3d;
+      transform: rotateY(0deg) translateZ(0);
+      transition:
+        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.35s ease,
+        filter 0.35s ease;
+      will-change: transform, opacity;
+    }
+
+    .card-3d.deal-enter {
+      opacity: 0;
+      transform: translateY(-22px) translateZ(28px) scale(0.82) rotateY(180deg);
+    }
+
+    .card-3d.hero-card {
+      width: 56px;
+      height: 78px;
+    }
+
+    .card-3d.ai-card {
+      width: 32px;
+      height: 45px;
+    }
+
+    .card-3d.face-down {
+      transform: rotateY(180deg);
+    }
+
+    .card-3d.winning-card {
+      transform: translateY(-7px) translateZ(14px) scale(1.06);
+    }
+
+    .card-3d.winning-card .card-front {
+      box-shadow: 0 0 0 2px #f4ce6a, 0 10px 22px rgba(244, 206, 106, 0.48);
+    }
+
+    .card-3d.dimmed {
+      opacity: 0.45;
+      filter: saturate(0.45);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 6px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      overflow: hidden;
+    }
+
+    .card-front {
+      background: linear-gradient(160deg, #ffffff 0%, #f6f4ef 65%, #e8e4db 100%);
+      border: 1px solid rgba(0, 0, 0, 0.18);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 3px 4px;
+      color: #181a1f;
+    }
+
+    .card-3d.hero-card .card-front {
+      border-radius: 8px;
+      padding: 4px 6px;
+    }
+
+    .card-front.suit-h { color: #cc2936; }
+    .card-front.suit-d { color: #cc2936; }
+    .card-front.suit-s { color: #191d24; }
+    .card-front.suit-c { color: #191d24; }
+
+    /* 4-color deck mode */
+    .four-color .card-front.suit-d { color: #1d64c8; }
+    .four-color .card-front.suit-c { color: #197b42; }
+
+    .card-corner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 0.95;
+      width: fit-content;
+    }
+
+    .card-rank {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+    }
+
+    .card-suit-sm {
+      font-size: 10px;
+      margin-top: 1px;
+    }
+
+    .card-suit-center {
+      position: absolute;
+      right: 4px;
+      bottom: 2px;
+      font-size: 20px;
+      line-height: 1;
+      opacity: 0.9;
+    }
+
+    .card-3d.hero-card .card-rank { font-size: 17px; }
+    .card-3d.hero-card .card-suit-sm { font-size: 13px; }
+    .card-3d.hero-card .card-suit-center { font-size: 28px; right: 6px; bottom: 4px; }
+
+    .card-3d.ai-card .card-front { padding: 2px 3px; border-radius: 5px; }
+    .card-3d.ai-card .card-rank { font-size: 10.5px; }
+    .card-3d.ai-card .card-suit-sm { font-size: 8.5px; }
+    .card-3d.ai-card .card-suit-center { font-size: 14px; right: 2px; bottom: 1px; }
+
+    /* Darker, unmistakably distinct face-down card back */
+    .card-back {
+      transform: rotateY(180deg);
+      background: linear-gradient(155deg, #1b222c 0%, #0e1319 55%, #070a0e 100%);
+      border: 1.5px solid #434f5e;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .card-back::after {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border-radius: 3px;
+      border: 1px solid rgba(130, 152, 178, 0.22);
+      background-image:
+        repeating-linear-gradient(45deg, rgba(148, 170, 198, 0.1) 0, rgba(148, 170, 198, 0.1) 1px, transparent 1px, transparent 4px),
+        repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.45) 0, rgba(0, 0, 0, 0.45) 1px, transparent 1px, transparent 4px);
+    }
+
+    .card-back::before {
+      content: "♠";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 12px;
+      color: rgba(186, 160, 102, 0.28);
+      z-index: 1;
+    }
+
+    /* Phase Banner */
+    .phase-banner {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #d7e6de;
+      background: rgba(0, 0, 0, 0.44);
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: transform 0.25s ease;
+    }
+
+    .winning-hand-banner {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #f8de96;
+      background: linear-gradient(180deg, rgba(22, 34, 28, 0.94) 0%, rgba(11, 18, 15, 0.96) 100%);
+      border: 1px solid rgba(244, 206, 106, 0.55);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+      padding: 4px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      transform: translateY(-4px) scale(0.92);
+      transition: opacity 0.28s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      min-height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .winning-hand-banner.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Player Seats Layer */
+    .seats-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      transform-style: preserve-3d;
+      transform: translateZ(24px);
+    }
+
+    .seat {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, -50%) rotateX(-16deg) scale(1);
+      transition:
+        opacity 0.35s ease,
+        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.35s ease;
+      will-change: transform, opacity;
+      z-index: 4;
+    }
+
+    .seat.folded {
+      opacity: 0.42;
+      filter: saturate(0.5);
+    }
+
+    /* Active Turn Spotlight & Elevation */
+    .seat.active-turn {
+      z-index: 18;
+      transform: translate(-50%, -50%) rotateX(-16deg) translateY(-5px) scale(1.08);
+    }
+
+    .turn-spotlight {
+      position: absolute;
+      inset: -16px -18px;
+      border-radius: 26px;
+      background: radial-gradient(ellipse at center, rgba(240, 198, 98, 0.34) 0%, rgba(240, 198, 98, 0.1) 52%, transparent 74%);
+      opacity: 0;
+      transform: scale(0.88);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .seat.active-turn .turn-spotlight {
+      opacity: 1;
+      transform: scale(1.05);
+      animation: spotlightPulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes spotlightPulse {
+      0%, 100% { opacity: 0.78; transform: scale(1.02); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+
+    /* 6-Max Positions around oval */
+    .seat-pos-0 { left: 50%; top: 91%; }
+    .seat-pos-1 { left: 13%; top: 67%; }
+    .seat-pos-2 { left: 14%; top: 27%; }
+    .seat-pos-3 { left: 50%; top: 9%;  }
+    .seat-pos-4 { left: 86%; top: 27%; }
+    .seat-pos-5 { left: 87%; top: 67%; }
+
+    .seat-cards {
+      display: flex;
+      gap: 3px;
+      margin-bottom: -7px;
+      z-index: 2;
+      transform-style: preserve-3d;
+      min-height: 45px;
+    }
+
+    .seat-pos-0 .seat-cards {
+      gap: 6px;
+      margin-bottom: -10px;
+      min-height: 78px;
+    }
+
+    .seat-pos-0 .card-3d.hero-card:first-child {
+      transform: rotate(-4deg);
+    }
+    .seat-pos-0 .card-3d.hero-card:last-child {
+      transform: rotate(4deg);
+    }
+    .seat-pos-0 .card-3d.hero-card.winning-card:first-child {
+      transform: translateY(-7px) translateZ(14px) rotate(-4deg) scale(1.05);
+    }
+    .seat-pos-0 .card-3d.hero-card.winning-card:last-child {
+      transform: translateY(-7px) translateZ(14px) rotate(4deg) scale(1.05);
+    }
+
+    .seat-plate {
+      position: relative;
+      min-width: 98px;
+      padding: 5px 8px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(25, 31, 36, 0.95) 0%, rgba(13, 17, 21, 0.97) 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      z-index: 3;
+      overflow: visible;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+
+    .seat.active-turn .seat-plate {
+      background: linear-gradient(180deg, rgba(46, 40, 24, 0.98) 0%, rgba(22, 20, 14, 0.98) 100%);
+      border-color: #f4cd68;
+      box-shadow:
+        0 0 0 2.5px rgba(244, 205, 104, 0.38),
+        0 10px 26px rgba(244, 205, 104, 0.22),
+        0 8px 20px rgba(0, 0, 0, 0.7);
+    }
+
+    .seat.winner-seat .seat-plate {
+      border-color: #42c886;
+      box-shadow: 0 0 0 3px rgba(66, 200, 134, 0.38), 0 8px 24px rgba(66, 200, 134, 0.28);
+    }
+
+    .seat-pos-0 .seat-plate {
+      min-width: 136px;
+      padding: 6px 12px;
+    }
+
+    /* Animated Turn Indicator Bar inside Active Plate */
+    .turn-bar-track {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 2px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .seat.active-turn .turn-bar-track {
+      opacity: 1;
+    }
+
+    .turn-bar-fill {
+      width: 45%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #f6d57a, #ffffff, #f6d57a, transparent);
+      animation: turnSweep 1.3s ease-in-out infinite;
+    }
+
+    @keyframes turnSweep {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(240%); }
+    }
+
+    /* Active Turn Top Badge ("LƯỢT CHƠI") */
+    .turn-badge {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.8);
+      background: linear-gradient(180deg, #f6d57a 0%, #c9942a 100%);
+      color: #171206;
+      font-size: 8.5px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 8;
+    }
+
+    .seat.active-turn .turn-badge {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    .avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #fff;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.2);
+      transition: border-color 0.25s ease, transform 0.25s ease;
+    }
+
+    .seat.active-turn .avatar {
+      border-color: #f6d57a;
+      transform: scale(1.06);
+    }
+
+    .seat-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.15;
+    }
+
+    .seat-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: #f0ece3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 68px;
+    }
+
+    .seat-stack {
+      font-size: 12px;
+      font-weight: 800;
+      color: #eccb77;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Dealer Button */
+    .dealer-btn {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #fffdf6 0%, #d8cbb0 100%);
+      color: #161410;
+      font-size: 10px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #8a7547;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.55);
+      z-index: 6;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .dealer-btn.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Action Pill */
+    .action-pill {
+      position: absolute;
+      bottom: -11px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.85);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      z-index: 7;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .action-pill.visible {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    .action-pill.pop {
+      animation: pillBump 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes pillBump {
+      0% { transform: translateX(-50%) scale(0.75); }
+      60% { transform: translateX(-50%) scale(1.1); }
+      100% { transform: translateX(-50%) scale(1); }
+    }
+
+    .act-fold { background: #3b424a; color: #c4ccd4; }
+    .act-check { background: #1e5f74; color: #d4f4ff; }
+    .act-call { background: #216e4e; color: #d3fce8; }
+    .act-raise { background: #b4691e; color: #fff3db; }
+    .act-allin { background: #a8242e; color: #ffe5e7; }
+    .act-win { background: #238c55; color: #ffffff; }
+
+    /* Bet Chips placed in front of each player */
+    .seat-bet {
+      position: absolute;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(8, 12, 15, 0.82);
+      border: 1px solid rgba(235, 194, 95, 0.38);
+      font-size: 11px;
+      font-weight: 700;
+      color: #f4d68c;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      z-index: 5;
+      opacity: 0;
+      transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .seat-bet.visible {
+      opacity: 1;
+    }
+
+    .seat-pos-0 .seat-bet { top: -26px; left: 50%; transform: translateX(-50%) scale(0.9); }
+    .seat-pos-0 .seat-bet.visible { transform: translateX(-50%) scale(1); }
+    .seat-pos-1 .seat-bet { top: 8px; right: -56px; transform: scale(0.9); }
+    .seat-pos-1 .seat-bet.visible { transform: scale(1); }
+    .seat-pos-2 .seat-bet { bottom: -22px; right: -32px; transform: scale(0.9); }
+    .seat-pos-2 .seat-bet.visible { transform: scale(1); }
+    .seat-pos-3 .seat-bet { bottom: -28px; left: 50%; transform: translateX(-50%) scale(0.9); }
+    .seat-pos-3 .seat-bet.visible { transform: translateX(-50%) scale(1); }
+    .seat-pos-4 .seat-bet { bottom: -22px; left: -32px; transform: scale(0.9); }
+    .seat-pos-4 .seat-bet.visible { transform: scale(1); }
+    .seat-pos-5 .seat-bet { top: 8px; left: -56px; transform: scale(0.9); }
+    .seat-pos-5 .seat-bet.visible { transform: scale(1); }
+
+    /* Floating Winner Toast */
+    .result-toast {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      z-index: 45;
+      background: rgba(14, 20, 24, 0.94);
+      border: 1px solid rgba(235, 194, 95, 0.5);
+      border-radius: 12px;
+      padding: 8px 14px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+      text-align: center;
+      max-width: 90%;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .result-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(4px);
+    }
+
+    .result-toast-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #f6d98e;
+    }
+
+    .result-toast-sub {
+      font-size: 11px;
+      color: #cbd5d0;
+      margin-top: 2px;
+    }
+
+    /* Coach Advice Drawer */
+    .coach-popover {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translate(-50%, 10px);
+      width: min(94vw, 460px);
+      background: rgba(15, 22, 26, 0.96);
+      border: 1px solid rgba(55, 182, 121, 0.48);
+      border-radius: 14px;
+      padding: 11px 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .coach-popover.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, 0);
+    }
+
+    .coach-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 5px;
+    }
+
+    .coach-rec {
+      font-size: 13px;
+      font-weight: 800;
+      color: #7ee3b0;
+    }
+
+    .coach-close {
+      background: none;
+      border: none;
+      color: #9aa7a2;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    .coach-body {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #dce4e0;
+    }
+
+    /* Bottom Action Controls */
+    .controls-dock {
+      position: relative;
+      z-index: 40;
+      background: linear-gradient(180deg, rgba(13, 17, 21, 0.92) 0%, rgba(8, 10, 13, 0.98) 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 10px 12px;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .raise-panel {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .raise-panel.open {
+      display: flex;
+    }
+
+    .raise-presets {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+
+    .preset-btn {
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2dfd8;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .preset-btn:active {
+      background: rgba(235, 194, 95, 0.25);
+      border-color: rgba(235, 194, 95, 0.55);
+      color: #f6d98e;
+    }
+
+    .raise-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .raise-slider {
+      flex: 1;
+      accent-color: #dfb253;
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .raise-value {
+      min-width: 68px;
+      text-align: right;
+      font-size: 14px;
+      font-weight: 800;
+      color: #f6d98e;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .action-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 1.15fr;
+      gap: 8px;
+      max-width: 540px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .act-btn {
+      height: 46px;
+      border-radius: 12px;
+      border: none;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+      transition: transform 0.12s ease, opacity 0.2s ease, filter 0.2s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    .act-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .act-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    .act-btn-sub {
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0.9;
+      font-variant-numeric: tabular-nums;
+      margin-top: 1px;
+    }
+
+    .btn-fold {
+      background: linear-gradient(180deg, #4b525c 0%, #31373f 100%);
+      color: #edf1f5;
+    }
+
+    .btn-call {
+      background: linear-gradient(180deg, #278a5d 0%, #196241 100%);
+      color: #ffffff;
+    }
+
+    .btn-raise {
+      background: linear-gradient(180deg, #d79c35 0%, #a56e18 100%);
+      color: #161106;
+    }
+
+    .next-hand-bar {
+      display: none;
+      max-width: 540px;
+      width: 100%;
+      margin: 0 auto;
+      gap: 8px;
+    }
+
+    .next-hand-bar.visible {
+      display: flex;
+    }
+
+    .btn-primary-wide {
+      flex: 1;
+      height: 46px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(180deg, #dfb253 0%, #b07f24 100%);
+      color: #141007;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 245, 210, 0.5);
+    }
+
+    .btn-primary-wide:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary-wide {
+      flex: 0.72;
+      height: 46px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: linear-gradient(180deg, #252e37 0%, #171d23 100%);
+      color: #f0ece3;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn-secondary-wide:active {
+      transform: scale(0.97);
+    }
+
+    /* Hand Replay Modal Components */
+    .replay-top-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+
+    .replay-phase-tag {
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      background: rgba(255, 255, 255, 0.08);
+      color: #d7e6de;
+    }
+
+    .replay-pot-tag {
+      font-weight: 800;
+      color: #f6d98e;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .replay-board-box {
+      background: radial-gradient(ellipse at center, rgba(25, 92, 65, 0.65) 0%, rgba(12, 42, 30, 0.85) 100%);
+      border: 1px solid rgba(226, 193, 120, 0.25);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .replay-cards-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 44px;
+    }
+
+    .mini-card {
+      width: 32px;
+      height: 44px;
+      border-radius: 5px;
+      background: linear-gradient(160deg, #ffffff 0%, #eae6dd 100%);
+      border: 1px solid rgba(0, 0, 0, 0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      font-weight: 800;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    .mini-card.empty {
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px dashed rgba(255, 255, 255, 0.18);
+      box-shadow: none;
+    }
+
+    .mini-card.suit-h, .mini-card.suit-d { color: #cc2936; }
+    .mini-card.suit-s, .mini-card.suit-c { color: #191d24; }
+    .four-color .mini-card.suit-d { color: #1d64c8; }
+    .four-color .mini-card.suit-c { color: #197b42; }
+    .mini-card .mc-r { font-size: 12px; }
+    .mini-card .mc-s { font-size: 11px; margin-top: 1px; }
+
+    .replay-action-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(244, 205, 104, 0.1);
+      border: 1px solid rgba(244, 205, 104, 0.35);
+      margin-bottom: 10px;
+    }
+
+    .replay-action-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .replay-actor {
+      font-size: 12px;
+      font-weight: 700;
+      color: #c9d4cf;
+    }
+
+    .replay-move {
+      font-size: 14px;
+      font-weight: 800;
+      color: #f8de96;
+      margin-top: 2px;
+    }
+
+    .replay-players-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+
+    .replay-p-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 12px;
+    }
+
+    .replay-p-row.is-actor {
+      background: rgba(244, 205, 104, 0.14);
+      border-color: rgba(244, 205, 104, 0.45);
+    }
+
+    .replay-p-row.is-folded {
+      opacity: 0.45;
+    }
+
+    .replay-p-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .replay-p-cards {
+      display: inline-flex;
+      gap: 3px;
+    }
+
+    .tiny-card {
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: #f5f2eb;
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+
+    .tiny-card.suit-h, .tiny-card.suit-d { color: #cc2936; }
+    .tiny-card.suit-s, .tiny-card.suit-c { color: #191d24; }
+    .four-color .tiny-card.suit-d { color: #1d64c8; }
+    .four-color .tiny-card.suit-c { color: #197b42; }
+
+    .replay-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .replay-nav-btn {
+      flex: 1;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.07);
+      color: #f2eee4;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    .replay-nav-btn:active:not(:disabled) {
+      transform: scale(0.96);
+      background: rgba(215, 166, 69, 0.25);
+    }
+
+    .replay-nav-btn:disabled {
+      opacity: 0.32;
+      cursor: not-allowed;
+    }
+
+    .replay-step-counter {
+      font-size: 12px;
+      font-weight: 800;
+      color: #c5d0cc;
+      font-variant-numeric: tabular-nums;
+      min-width: 60px;
+      text-align: center;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 10, 0.72);
+      backdrop-filter: blur(5px);
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(94vw, 420px);
+      max-height: 82dvh;
+      overflow-y: auto;
+      background: #14191e;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      transform: translateY(10px) scale(0.98);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal-backdrop.open .modal-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #f4efe3;
+    }
+
+    .modal-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: #d6dcd9;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: #9ba8a3;
+    }
+
+    .stat-val {
+      font-size: 18px;
+      font-weight: 800;
+      color: #f5d68b;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Leaderboard List */
+    .lb-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .lb-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .lb-row.is-hero {
+      background: rgba(212, 173, 92, 0.12);
+      border-color: rgba(212, 173, 92, 0.35);
+    }
+
+    .lb-rank {
+      width: 26px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 900;
+      color: #a9b4b0;
+      flex-shrink: 0;
+    }
+
+    .lb-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .lb-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #f3efe6;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lb-style {
+      font-size: 10.5px;
+      color: #93a19c;
+      margin-top: 1px;
+    }
+
+    .lb-nums {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .lb-pnl {
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+
+    .lb-pnl.pos { color: #5ce09e; }
+    .lb-pnl.neg { color: #ff858d; }
+    .lb-pnl.zero { color: #aeb8b4; }
+
+    .lb-stack {
+      font-size: 11px;
+      color: #c8c2b4;
+      margin-top: 1px;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 13px;
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+    }
+
+    .seg-control {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: #b5c0bc;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: #d7a645;
+      color: #141007;
+    }
+
+    .rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .rank-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .rank-name { font-weight: 700; color: #f0ece3; }
+    .rank-ex { color: #9aa7a2; font-family: monospace; }
+
+    @media (max-width: 390px) {
+      .camera-rig {
+        width: 98vw;
+        height: 58vh;
+      }
+      .card-3d, .card-slot { width: 39px; height: 55px; }
+      .card-3d.hero-card { width: 50px; height: 70px; }
+      .seat-plate { min-width: 84px; padding: 4px 6px; }
+      .seat-name { max-width: 54px; font-size: 10px; }
+      .seat-stack { font-size: 11px; }
+      .avatar { width: 24px; height: 24px; font-size: 11px; }
+      .brand-title { font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-mark">♠</div>
+        <div class="brand-info">
+          <div class="brand-title-row">
+            <span class="brand-title">Royal 3D</span>
+            <span id="heroPnlPill" class="pnl-pill" title="Tổng tiền lời / lỗ của bạn">$0</span>
+          </div>
+          <div id="tableMeta" class="brand-meta">Blinds $10/$20 • Ván #1</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btnLeaderboard" class="icon-btn" title="Bảng xếp hạng người chơi">🏆 XH</button>
+        <button id="btnCamera" class="icon-btn square" title="Đổi góc nhìn 3D">🎥</button>
+        <button id="btnCoachToggle" class="icon-btn square active" title="Bật/Tắt thanh luyện tập">🎓</button>
+        <button id="btnSound" class="icon-btn square" title="Âm thanh">🔊</button>
+        <button id="btnStats" class="icon-btn square" title="Thống kê & Luật">📊</button>
+        <button id="btnSettings" class="icon-btn square" title="Cài đặt">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Trainer / Real-time Equity Strip -->
+    <div id="trainerStrip" class="trainer-strip">
+      <div class="equity-group">
+        <div id="handStrengthBadge" class="hand-badge">Đang chia bài...</div>
+        <div class="equity-bar-wrap">
+          <div class="equity-labels">
+            <span>Tỉ lệ thắng: <strong id="equityPct" style="color:#f4d68c">--%</strong></span>
+            <span id="potOddsText">Pot Odds: --</span>
+          </div>
+          <div class="equity-track">
+            <div id="equityFill" class="equity-fill" style="width: 50%"></div>
+          </div>
+        </div>
+      </div>
+      <button id="btnCoachHint" class="coach-btn">💡 Gợi ý</button>
+    </div>
+
+    <!-- 3D Poker Stage -->
+    <main class="stage-container">
+      <div id="resultToast" class="result-toast">
+        <div id="resultTitle" class="result-toast-title"></div>
+        <div id="resultSub" class="result-toast-sub"></div>
+      </div>
+
+      <div id="cameraRig" class="camera-rig">
+        <div class="table-3d">
+          <div class="table-shadow"></div>
+          <div class="table-wood-skirt"></div>
+          <div class="table-wood-rim">
+            <div class="table-leather-rail">
+              <div class="table-felt">
+                <div class="table-bet-line"></div>
+                <div class="table-watermark">
+                  <div class="table-watermark-title">TEXAS HOLD'EM</div>
+                  <div class="table-watermark-sub">AI TRAINING TABLE</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Center Pot & Community Cards -->
+          <div class="table-center">
+            <div id="potDisplay" class="pot-display">
+              <div class="pot-chips-icon">
+                <span class="mini-chip chip-red"></span>
+                <span class="mini-chip chip-green"></span>
+                <span class="mini-chip chip-gold"></span>
+              </div>
+              <span class="pot-label">POT</span>
+              <span id="potAmount" class="pot-amount">$0</span>
+            </div>
+
+            <div id="communityCards" class="community-cards"></div>
+            <div id="phaseBanner" class="phase-banner">PRE-FLOP</div>
+            <div id="winningHandBanner" class="winning-hand-banner"></div>
+          </div>
+        </div>
+
+        <!-- Persistent Player Seats -->
+        <div id="seatsLayer" class="seats-layer"></div>
+      </div>
+
+      <!-- Coach Advice Popover -->
+      <div id="coachPopover" class="coach-popover">
+        <div class="coach-header">
+          <div id="coachRec" class="coach-rec">💡 Gợi ý AI Coach</div>
+          <button id="btnCloseCoach" class="coach-close">✕</button>
+        </div>
+        <div id="coachBody" class="coach-body"></div>
+      </div>
+    </main>
+
+    <!-- Bottom Controls Dock -->
+    <footer class="controls-dock">
+      <div id="raisePanel" class="raise-panel">
+        <div class="raise-presets">
+          <button class="preset-btn" data-preset="min">Min</button>
+          <button class="preset-btn" data-preset="half">½ Pot</button>
+          <button class="preset-btn" data-preset="threeq">¾ Pot</button>
+          <button class="preset-btn" data-preset="pot">Pot</button>
+          <button class="preset-btn" data-preset="allin">All-In</button>
+        </div>
+        <div class="raise-slider-row">
+          <input id="raiseSlider" class="raise-slider" type="range" min="40" max="1000" step="10" value="40" />
+          <div id="raiseValue" class="raise-value">$40</div>
+        </div>
+      </div>
+
+      <div id="actionButtons" class="action-buttons">
+        <button id="btnFold" class="act-btn btn-fold" disabled>
+          <span>Bỏ bài</span>
+          <span class="act-btn-sub">Fold</span>
+        </button>
+        <button id="btnCall" class="act-btn btn-call" disabled>
+          <span id="callLabel">Xem bài</span>
+          <span id="callSub" class="act-btn-sub">Check</span>
+        </button>
+        <button id="btnRaise" class="act-btn btn-raise" disabled>
+          <span id="raiseLabel">Tố</span>
+          <span id="raiseSub" class="act-btn-sub">Raise</span>
+        </button>
+      </div>
+
+      <div id="nextHandBar" class="next-hand-bar">
+        <button id="btnNextHand" class="btn-primary-wide">Chia ván mới ▶</button>
+        <button id="btnReplayHand" class="btn-secondary-wide">↺ Xem lại</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div id="leaderboardModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title">🏆 Bảng xếp hạng người chơi</div>
+        <button class="modal-close" data-close="leaderboardModal">✕</button>
+      </div>
+      <div id="lbSummary" style="font-size:12px; color:#9ba8a3; margin-bottom:10px;">
+        Xếp hạng theo tổng tiền thắng/thua ròng (đã tính nạp lại chip nếu hết).
+      </div>
+      <div id="leaderboardList" class="lb-list"></div>
+    </div>
+  </div>
+
+  <!-- Hand Replay Modal -->
+  <div id="replayModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div id="replayModalTitle" class="modal-title">🎬 Xem lại ván bài</div>
+        <button class="modal-close" data-close="replayModal">✕</button>
+      </div>
+      <div id="replayContent"></div>
+      <div class="replay-nav">
+        <button id="btnReplayPrev" class="replay-nav-btn">◀ Trước</button>
+        <div id="replayStepCounter" class="replay-step-counter">1 / 1</div>
+        <button id="btnReplayNext" class="replay-nav-btn">Sau ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats & Hand Rankings Modal -->
+  <div id="statsModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title">📊 Thống kê luyện tập & Thứ hạng bài</div>
+        <button class="modal-close" data-close="statsModal">✕</button>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-label">Số ván đã chơi</div>
+          <div id="statHands" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Tỉ lệ thắng</div>
+          <div id="statWinRate" class="stat-val">0%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">VPIP / PFR</div>
+          <div id="statVpip" class="stat-val">0% / 0%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Lời / Lỗ ròng</div>
+          <div id="statProfit" class="stat-val">$0</div>
+        </div>
+      </div>
+      <div style="font-size:12px; font-weight:700; color:#f4d68c; margin-bottom:6px;">Thứ hạng tay bài (Cao → Thấp)</div>
+      <div class="rank-list">
+        <div class="rank-item"><span class="rank-name">1. Thùng Phá Sảnh Chúa</span><span class="rank-ex">A♠ K♠ Q♠ J♠ 10♠</span></div>
+        <div class="rank-item"><span class="rank-name">2. Thùng Phá Sảnh</span><span class="rank-ex">9♥ 8♥ 7♥ 6♥ 5♥</span></div>
+        <div class="rank-item"><span class="rank-name">3. Tứ Quý (Four of a Kind)</span><span class="rank-ex">K♠ K♥ K♦ K♣ 9♠</span></div>
+        <div class="rank-item"><span class="rank-name">4. Cù Lũ (Full House)</span><span class="rank-ex">Q♠ Q♥ Q♦ 7♣ 7♠</span></div>
+        <div class="rank-item"><span class="rank-name">5. Thùng (Flush)</span><span class="rank-ex">A♦ J♦ 8♦ 5♦ 2♦</span></div>
+        <div class="rank-item"><span class="rank-name">6. Sảnh (Straight)</span><span class="rank-ex">10♣ 9♦ 8♥ 7♠ 6♣</span></div>
+        <div class="rank-item"><span class="rank-name">7. Sám Cô (Three of a Kind)</span><span class="rank-ex">J♠ J♥ J♦ A♣ 4♠</span></div>
+        <div class="rank-item"><span class="rank-name">8. Hai Đôi (Two Pair)</span><span class="rank-ex">A♠ A♥ 8♦ 8♣ K♠</span></div>
+        <div class="rank-item"><span class="rank-name">9. Một Đôi (One Pair)</span><span class="rank-ex">10♠ 10♥ A♦ 7♣ 3♠</span></div>
+        <div class="rank-item"><span class="rank-name">10. Mậu Thầu (High Card)</span><span class="rank-ex">A♠ Q♦ 9♣ 6♥ 2♠</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title">⚙️ Cài đặt bàn chơi</div>
+        <button class="modal-close" data-close="settingsModal">✕</button>
+      </div>
+      <div class="setting-row" style="flex-direction:column; align-items:stretch; gap:7px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Độ khó AI</span>
+          <span id="difficultyLabel" style="font-size:12px; font-weight:800; color:#f4d68c;">Cấp 3 • Khá</span>
+        </div>
+        <div class="seg-control" id="segDifficulty" style="display:grid; grid-template-columns:repeat(5, 1fr); width:100%;">
+          <button class="seg-btn" data-val="1" style="padding:5px 2px; font-size:11px;">Dễ</button>
+          <button class="seg-btn" data-val="2" style="padding:5px 2px; font-size:11px;">Vừa</button>
+          <button class="seg-btn active" data-val="3" style="padding:5px 2px; font-size:11px;">Khá</button>
+          <button class="seg-btn" data-val="4" style="padding:5px 2px; font-size:11px;">Khó</button>
+          <button class="seg-btn" data-val="5" style="padding:5px 2px; font-size:11px;">Rất khó</button>
+        </div>
+        <div id="difficultyDesc" style="font-size:11.5px; line-height:1.4; color:#9ba8a3;">
+          AI đánh chắc theo vị trí, biết C-bet, Semi-bluff bài đợi Thùng/Sảnh và chỉnh cỡ cược.
+        </div>
+      </div>
+      <div class="setting-row">
+        <span>Số người chơi</span>
+        <div class="seg-control" id="segPlayers">
+          <button class="seg-btn" data-val="2">1v1</button>
+          <button class="seg-btn" data-val="4">4-Max</button>
+          <button class="seg-btn active" data-val="6">6-Max</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span>Bộ bài 4 màu (dễ nhìn Thùng)</span>
+        <div class="seg-control" id="segDeck">
+          <button class="seg-btn" data-val="2">2 màu</button>
+          <button class="seg-btn active" data-val="4">4 màu</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span>Tốc độ AI</span>
+        <div class="seg-control" id="segSpeed">
+          <button class="seg-btn" data-val="1100">Chậm</button>
+          <button class="seg-btn active" data-val="700">Vừa</button>
+          <button class="seg-btn" data-val="360">Nhanh</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span>Tự chia ván mới</span>
+        <div class="seg-control" id="segAuto">
+          <button class="seg-btn active" data-val="0">Thủ công</button>
+          <button class="seg-btn" data-val="1">Tự động</button>
+        </div>
+      </div>
+      <div style="margin-top:14px; display:flex; gap:8px;">
+        <button id="btnResetTable" class="btn-primary-wide" style="height:40px; font-size:13px;">Bắt đầu phiên mới (Reset Chip)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Player Profile HUD Modal -->
+  <div id="playerModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div id="pmTitle" class="modal-title">Hồ sơ đối thủ AI</div>
+        <button class="modal-close" data-close="playerModal">✕</button>
+      </div>
+      <div id="pmContent" style="font-size:13px; line-height:1.5; color:#d5deda;"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ======================== CONSTANTS & SUITS ======================== */
+      const SUITS = ["s", "h", "d", "c"];
+      const SUIT_SYMBOL = { s: "♠", h: "♥", d: "♦", c: "♣" };
+      const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+      const RANK_STR = { 2:"2",3:"3",4:"4",5:"5",6:"6",7:"7",8:"8",9:"9",10:"10",11:"J",12:"Q",13:"K",14:"A" };
+
+      const HAND_NAMES_VI = [
+        "Mậu Thầu",
+        "Một Đôi",
+        "Hai Đôi",
+        "Sám Cô",
+        "Sảnh",
+        "Thùng",
+        "Cù Lũ",
+        "Tứ Quý",
+        "Thùng Phá Sảnh",
+        "Thùng Phá Sảnh Chúa"
+      ];
+
+      const AI_PROFILES = [
+        {
+          id: "ai1", name: "Minh TAG", initials: "MT", color: "#2d6a4f",
+          style: "Tight-Aggressive",
+          desc: "Chơi chọn lọc bài mạnh nhưng tố rất quyết đoán. Ít bluff vô căn cứ, biết tôn trọng cú raise lớn.",
+          tightness: 0.62, aggression: 0.72, bluffFreq: 0.14, callLoose: 0.25
+        },
+        {
+          id: "ai2", name: "Linh LAG", initials: "LL", color: "#9c4221",
+          style: "Loose-Aggressive",
+          desc: "Áp lực liên tục, mở rộng range bài, hay c-bet và 3-bet để cướp pot. Cần bẫy bằng bài mạnh.",
+          tightness: 0.34, aggression: 0.86, bluffFreq: 0.30, callLoose: 0.45
+        },
+        {
+          id: "ai3", name: "Hùng Nit", initials: "HN", color: "#3b526b",
+          style: "Tight-Passive",
+          desc: "Chỉ theo đến cùng khi có bài rất mạnh. Dễ bỏ bài trước áp lực — mục tiêu tốt để cướp blind.",
+          tightness: 0.76, aggression: 0.32, bluffFreq: 0.05, callLoose: 0.18
+        },
+        {
+          id: "ai4", name: "Trang Call", initials: "TC", color: "#8c5a2b",
+          style: "Calling Station",
+          desc: "Rất thích theo bài với đôi nhỏ hoặc bài đợi. Đừng bluff nhiều, hãy value bet thật dày khi có bài!",
+          tightness: 0.30, aggression: 0.28, bluffFreq: 0.07, callLoose: 0.75
+        },
+        {
+          id: "ai5", name: "Đức Pro", initials: "ĐP", color: "#7a2e3a",
+          style: "Balanced GTO",
+          desc: "Cân bằng giữa value bet và bluff theo Pot Odds & vị trí. Đối thủ khó nhằn nhất trên bàn.",
+          tightness: 0.52, aggression: 0.68, bluffFreq: 0.20, callLoose: 0.35
+        }
+      ];
+
+      /* ======================== WEB AUDIO SOUND ENGINE ======================== */
+      const Sound = (() => {
+        let ctx = null;
+        let enabled = true;
+        function ensureCtx() {
+          if (!enabled) return null;
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) ctx = new AC();
+          }
+          if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+          return ctx;
+        }
+        function playTone(freq, dur, type = "sine", vol = 0.08, slideTo = null) {
+          const c = ensureCtx();
+          if (!c) return;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, c.currentTime);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, c.currentTime + dur);
+          gain.gain.setValueAtTime(vol, c.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start();
+          osc.stop(c.currentTime + dur);
+        }
+        return {
+          setEnabled(v) { enabled = v; },
+          isEnabled() { return enabled; },
+          card() { playTone(320, 0.06, "triangle", 0.045, 180); },
+          chip() {
+            playTone(1450, 0.05, "sine", 0.045, 1100);
+            setTimeout(() => playTone(1780, 0.04, "sine", 0.035, 1400), 30);
+          },
+          check() { playTone(190, 0.05, "sine", 0.06, 120); },
+          fold() { playTone(210, 0.09, "triangle", 0.035, 95); },
+          win() {
+            playTone(523, 0.14, "triangle", 0.075);
+            setTimeout(() => playTone(659, 0.14, "triangle", 0.075), 90);
+            setTimeout(() => playTone(784, 0.22, "triangle", 0.085), 180);
+          }
+        };
+      })();
+
+      /* ======================== DECK & HAND EVALUATOR ======================== */
+      function createDeck() {
+        const d = [];
+        for (const s of SUITS) {
+          for (const r of RANKS) d.push({ rank: r, suit: s });
+        }
+        for (let i = d.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [d[i], d[j]] = [d[j], d[i]];
+        }
+        return d;
+      }
+
+      function eval5(cards) {
+        const ranks = cards.map(c => c.rank).sort((a, b) => b - a);
+        const isFlush = cards.every(c => c.suit === cards[0].suit);
+
+        let isStraight = false;
+        let straightHigh = ranks[0];
+        const uniqueRanks = [...new Set(ranks)];
+        if (uniqueRanks.length === 5) {
+          if (ranks[0] - ranks[4] === 4) {
+            isStraight = true;
+            straightHigh = ranks[0];
+          } else if (ranks[0] === 14 && ranks[1] === 5 && ranks[2] === 4 && ranks[3] === 3 && ranks[4] === 2) {
+            isStraight = true;
+            straightHigh = 5;
+          }
+        }
+
+        const freq = new Map();
+        for (const r of ranks) freq.set(r, (freq.get(r) || 0) + 1);
+        const groups = [...freq.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+
+        let cat = 0;
+        let tie = ranks;
+
+        if (isStraight && isFlush) {
+          cat = straightHigh === 14 ? 9 : 8;
+          tie = [straightHigh];
+        } else if (groups[0][1] === 4) {
+          cat = 7;
+          tie = [groups[0][0], groups[1][0]];
+        } else if (groups[0][1] === 3 && groups[1][1] === 2) {
+          cat = 6;
+          tie = [groups[0][0], groups[1][0]];
+        } else if (isFlush) {
+          cat = 5;
+          tie = ranks;
+        } else if (isStraight) {
+          cat = 4;
+          tie = [straightHigh];
+        } else if (groups[0][1] === 3) {
+          cat = 3;
+          tie = [groups[0][0], groups[1][0], groups[2][0]];
+        } else if (groups[0][1] === 2 && groups[1][1] === 2) {
+          cat = 2;
+          tie = [groups[0][0], groups[1][0], groups[2][0]];
+        } else if (groups[0][1] === 2) {
+          cat = 1;
+          tie = [groups[0][0], groups[1][0], groups[2][0], groups[3][0]];
+        } else {
+          cat = 0;
+          tie = ranks;
+        }
+
+        let score = cat;
+        for (let i = 0; i < 5; i++) score = score * 15 + (tie[i] || 0);
+        return { cat, score, cards };
+      }
+
+      function evaluateBestHand(cards) {
+        if (cards.length < 5) {
+          if (cards.length === 2) {
+            const [a, b] = cards;
+            if (a.rank === b.rank) {
+              return { cat: 1, score: a.rank, label: `Đôi ${RANK_STR[a.rank]}`, bestCards: cards };
+            }
+            const hi = Math.max(a.rank, b.rank);
+            const lo = Math.min(a.rank, b.rank);
+            const suited = a.suit === b.suit ? " đồng chất" : "";
+            return { cat: 0, score: hi, label: `${RANK_STR[hi]}-${RANK_STR[lo]}${suited}`, bestCards: cards };
+          }
+          return { cat: 0, score: 0, label: "—", bestCards: [] };
+        }
+        let best = null;
+        const n = cards.length;
+        for (let i = 0; i < n - 4; i++) {
+          for (let j = i + 1; j < n - 3; j++) {
+            for (let k = j + 1; k < n - 2; k++) {
+              for (let l = k + 1; l < n - 1; l++) {
+                for (let m = l + 1; m < n; m++) {
+                  const res = eval5([cards[i], cards[j], cards[k], cards[l], cards[m]]);
+                  if (!best || res.score > best.score) best = res;
+                }
+              }
+            }
+          }
+        }
+        return { cat: best.cat, score: best.score, label: HAND_NAMES_VI[best.cat], bestCards: best.cards };
+      }
+
+      function preflopStrength(c1, c2) {
+        const hi = Math.max(c1.rank, c2.rank);
+        const lo = Math.min(c1.rank, c2.rank);
+        const pair = hi === lo;
+        const suited = c1.suit === c2.suit;
+        const gap = hi - lo;
+
+        let score = 0;
+        if (hi === 14) score = 10;
+        else if (hi === 13) score = 8;
+        else if (hi === 12) score = 7;
+        else if (hi === 11) score = 6;
+        else score = hi / 2;
+
+        if (pair) {
+          score = Math.max(5, score * 2);
+          if (hi <= 5) score += 0.5;
+        } else {
+          if (suited) score += 2;
+          if (gap === 1) score += 1;
+          else if (gap === 2) score -= 1;
+          else if (gap === 3) score -= 2;
+          else if (gap >= 4) score -= 4;
+          if (gap <= 2 && hi < 12) score += 1;
+        }
+        return Math.max(0.12, Math.min(0.98, (score + 2) / 22));
+      }
+
+      function estimateEquity(heroCards, boardCards, numOpponents, iterations = 200) {
+        if (!heroCards || heroCards.length < 2 || numOpponents < 1) return 0.5;
+        const used = new Set([...heroCards, ...boardCards].map(c => c.rank + c.suit));
+        const remaining = [];
+        for (const s of SUITS) {
+          for (const r of RANKS) {
+            if (!used.has(r + s)) remaining.push({ rank: r, suit: s });
+          }
+        }
+
+        let wins = 0;
+        let ties = 0;
+        const needBoard = 5 - boardCards.length;
+        const needTotal = needBoard + numOpponents * 2;
+
+        for (let it = 0; it < iterations; it++) {
+          for (let i = 0; i < needTotal; i++) {
+            const j = i + Math.floor(Math.random() * (remaining.length - i));
+            [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+          }
+          const simBoard = boardCards.slice();
+          for (let i = 0; i < needBoard; i++) simBoard.push(remaining[i]);
+
+          const heroScore = evaluateBestHand([...heroCards, ...simBoard]).score;
+          let bestOpp = -1;
+          let idx = needBoard;
+          for (let o = 0; o < numOpponents; o++) {
+            const oppScore = evaluateBestHand([remaining[idx], remaining[idx + 1], ...simBoard]).score;
+            if (oppScore > bestOpp) bestOpp = oppScore;
+            idx += 2;
+          }
+          if (heroScore > bestOpp) wins++;
+          else if (heroScore === bestOpp) ties++;
+        }
+        return (wins + ties * 0.5) / iterations;
+      }
+
+      /* ======================== GAME STATE ======================== */
+      const state = {
+        config: {
+          difficulty: 3,
+          playerCount: 6,
+          fourColor: true,
+          aiDelay: 700,
+          autoNext: false,
+          startingStack: 1000,
+          sb: 10,
+          bb: 20
+        },
+        cameraMode: 0,
+        coachEnabled: true,
+        handNumber: 0,
+        phase: "IDLE",
+        deck: [],
+        community: [],
+        players: [],
+        dealerIdx: 0,
+        turnIdx: -1,
+        pot: 0,
+        lastPotRendered: -1,
+        lastHeroPnl: 0,
+        currentBet: 0,
+        minRaise: 20,
+        preflopAggressorId: null,
+        actedThisRound: new Set(),
+        winningCardKeys: new Set(),
+        winnerIds: new Set(),
+        winningHandSummary: "",
+        handLog: [],
+        replayIndex: 0,
+        aiTimer: null,
+        heroEquity: 0.5,
+        stats: {
+          hands: 0,
+          wins: 0,
+          vpipCount: 0,
+          pfrCount: 0,
+          vpipRecordedThisHand: false,
+          pfrRecordedThisHand: false
+        }
+      };
+
+      /* ======================== PERSISTENT DOM CACHE ======================== */
+      const $ = id => document.getElementById(id);
+      const elApp = $("app");
+      const elTableMeta = $("tableMeta");
+      const elHeroPnlPill = $("heroPnlPill");
+      const elCameraRig = $("cameraRig");
+      const elSeatsLayer = $("seatsLayer");
+      const elCommunity = $("communityCards");
+      const elPotDisplay = $("potDisplay");
+      const elPotAmount = $("potAmount");
+      const elPhaseBanner = $("phaseBanner");
+      const elWinningHandBanner = $("winningHandBanner");
+      const elTrainerStrip = $("trainerStrip");
+      const elHandBadge = $("handStrengthBadge");
+      const elEquityPct = $("equityPct");
+      const elEquityFill = $("equityFill");
+      const elPotOdds = $("potOddsText");
+      const elCoachPopover = $("coachPopover");
+      const elCoachRec = $("coachRec");
+      const elCoachBody = $("coachBody");
+      const elResultToast = $("resultToast");
+      const elResultTitle = $("resultTitle");
+      const elResultSub = $("resultSub");
+
+      const elRaisePanel = $("raisePanel");
+      const elRaiseSlider = $("raiseSlider");
+      const elRaiseValue = $("raiseValue");
+      const elActionButtons = $("actionButtons");
+      const elNextHandBar = $("nextHandBar");
+      const btnFold = $("btnFold");
+      const btnCall = $("btnCall");
+      const btnRaise = $("btnRaise");
+      const elCallLabel = $("callLabel");
+      const elCallSub = $("callSub");
+      const elRaiseLabel = $("raiseLabel");
+      const elRaiseSub = $("raiseSub");
+
+      // Persistent DOM node references per player & community slot
+      const seatDomMap = new Map();
+      let communitySlots = [];
+      let mountedCommunityCount = 0;
+
+      /* ======================== DOM ELEMENT FACTORIES ======================== */
+      function createCardElement(card, extraClass = "", faceDown = false, animateDeal = true) {
+        const el = document.createElement("div");
+        el.className = `card-3d ${extraClass}`.trim();
+        el.dataset.cardKey = card.rank + card.suit;
+        if (animateDeal) el.classList.add("deal-enter");
+
+        el.innerHTML = `
+          <div class="card-face card-front suit-${card.suit}">
+            <div class="card-corner">
+              <span class="card-rank">${RANK_STR[card.rank]}</span>
+              <span class="card-suit-sm">${SUIT_SYMBOL[card.suit]}</span>
+            </div>
+            <div class="card-suit-center">${SUIT_SYMBOL[card.suit]}</div>
+          </div>
+          <div class="card-face card-back"></div>
+        `;
+
+        if (animateDeal) {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              el.classList.remove("deal-enter");
+              if (faceDown) el.classList.add("face-down");
+            });
+          });
+        } else if (faceDown) {
+          el.classList.add("face-down");
+        }
+        return el;
+      }
+
+      function buildSeatsDOM() {
+        elSeatsLayer.innerHTML = "";
+        seatDomMap.clear();
+
+        state.players.forEach(p => {
+          const seatEl = document.createElement("div");
+          seatEl.className = `seat seat-pos-${p.seatPos}`;
+          seatEl.dataset.playerId = p.id;
+
+          seatEl.innerHTML = `
+            <div class="turn-spotlight"></div>
+            <div class="seat-bet"><span class="mini-chip chip-gold" style="width:10px;height:10px;border-width:1.5px;"></span><span class="bet-val">$0</span></div>
+            <div class="seat-cards"></div>
+            <div class="seat-plate">
+              <div class="turn-badge">${p.isHuman ? "LƯỢT BẠN" : "ĐANG CHƠI"}</div>
+              <div class="dealer-btn">D</div>
+              <div class="avatar" style="background:${p.color}">${p.initials}</div>
+              <div class="seat-meta">
+                <div class="seat-name">${p.name}</div>
+                <div class="seat-stack">$${p.stack.toLocaleString("en-US")}</div>
+              </div>
+              <div class="turn-bar-track"><div class="turn-bar-fill"></div></div>
+              <div class="action-pill"></div>
+            </div>
+          `;
+
+          elSeatsLayer.appendChild(seatEl);
+          seatDomMap.set(p.id, {
+            root: seatEl,
+            betWrap: seatEl.querySelector(".seat-bet"),
+            betVal: seatEl.querySelector(".bet-val"),
+            cardsWrap: seatEl.querySelector(".seat-cards"),
+            dealerBtn: seatEl.querySelector(".dealer-btn"),
+            stackEl: seatEl.querySelector(".seat-stack"),
+            actionPill: seatEl.querySelector(".action-pill"),
+            cardEls: [],
+            lastActionText: null
+          });
+        });
+      }
+
+      function resetCommunityDOM() {
+        elCommunity.innerHTML = "";
+        communitySlots = [];
+        mountedCommunityCount = 0;
+        for (let i = 0; i < 5; i++) {
+          const slot = document.createElement("div");
+          slot.className = "card-slot";
+          elCommunity.appendChild(slot);
+          communitySlots.push(slot);
+        }
+      }
+
+      function dealSeatCardsDOM() {
+        state.players.forEach((p, idx) => {
+          const ref = seatDomMap.get(p.id);
+          if (!ref) return;
+          ref.cardsWrap.innerHTML = "";
+          ref.cardEls = [];
+          ref.lastActionText = null;
+          const cardCls = p.isHuman ? "hero-card" : "ai-card";
+          p.cards.forEach((c, ci) => {
+            const cardEl = createCardElement(c, cardCls, !p.isHuman, true);
+            // Subtle staggered deal feel
+            cardEl.style.transitionDelay = `${(idx * 35 + ci * 55)}ms`;
+            ref.cardsWrap.appendChild(cardEl);
+            ref.cardEls.push(cardEl);
+            setTimeout(() => { cardEl.style.transitionDelay = "0ms"; }, 480);
+          });
+        });
+      }
+
+      /* ======================== INITIALIZATION ======================== */
+      function initPlayers() {
+        const seatMap = {
+          2: [0, 3],
+          4: [0, 1, 3, 5],
+          6: [0, 1, 2, 3, 4, 5]
+        };
+        const positions = seatMap[state.config.playerCount] || seatMap[6];
+        state.players = [];
+
+        state.players.push({
+          id: "hero",
+          name: "Bạn (Hero)",
+          initials: "B",
+          color: "#c69633",
+          isHuman: true,
+          seatPos: positions[0],
+          stack: state.config.startingStack,
+          totalBuyIn: state.config.startingStack,
+          wins: 0,
+          cards: [],
+          bet: 0,
+          totalContributed: 0,
+          folded: false,
+          allIn: false,
+          lastAction: null,
+          lastActionType: null,
+          profile: null,
+          hud: { hands: 0, vpip: 0, pfr: 0 }
+        });
+
+        for (let i = 1; i < positions.length; i++) {
+          const prof = AI_PROFILES[(i - 1) % AI_PROFILES.length];
+          state.players.push({
+            id: prof.id,
+            name: prof.name,
+            initials: prof.initials,
+            color: prof.color,
+            isHuman: false,
+            seatPos: positions[i],
+            stack: state.config.startingStack,
+            totalBuyIn: state.config.startingStack,
+            wins: 0,
+            cards: [],
+            bet: 0,
+            totalContributed: 0,
+            folded: false,
+            allIn: false,
+            lastAction: null,
+            lastActionType: null,
+            profile: prof,
+            hud: { hands: 0, vpip: 0, pfr: 0 }
+          });
+        }
+
+        state.handNumber = 0;
+        state.dealerIdx = 0;
+        state.lastHeroPnl = 0;
+        state.stats = {
+          hands: 0,
+          wins: 0,
+          vpipCount: 0,
+          pfrCount: 0,
+          vpipRecordedThisHand: false,
+          pfrRecordedThisHand: false
+        };
+
+        buildSeatsDOM();
+        resetCommunityDOM();
+      }
+
+      /* ======================== CORE GAME FLOW ======================== */
+      function startNewHand() {
+        clearTimeout(state.aiTimer);
+        elCoachPopover.classList.remove("open");
+        elResultToast.classList.remove("visible");
+        elNextHandBar.classList.remove("visible");
+        elActionButtons.style.display = "grid";
+        elRaisePanel.classList.remove("open");
+
+        let heroRebought = false;
+        for (const p of state.players) {
+          if (p.stack <= 0) {
+            p.stack = state.config.startingStack;
+            p.totalBuyIn += state.config.startingStack;
+            if (p.isHuman) heroRebought = true;
+          }
+          p.cards = [];
+          p.bet = 0;
+          p.totalContributed = 0;
+          p.folded = false;
+          p.allIn = false;
+          p.lastAction = null;
+          p.lastActionType = null;
+        }
+
+        state.handNumber++;
+        state.stats.hands++;
+        state.stats.vpipRecordedThisHand = false;
+        state.stats.pfrRecordedThisHand = false;
+
+        state.dealerIdx = (state.dealerIdx + 1) % state.players.length;
+        state.deck = createDeck();
+        state.community = [];
+        state.pot = 0;
+        state.currentBet = 0;
+        state.minRaise = state.config.bb;
+        state.preflopAggressorId = null;
+        state.phase = "PREFLOP";
+        state.winningCardKeys.clear();
+        state.winnerIds.clear();
+        state.winningHandSummary = "";
+        state.handLog = [];
+        state.replayIndex = 0;
+        state.actedThisRound.clear();
+
+        for (const p of state.players) {
+          p.cards = [state.deck.pop(), state.deck.pop()];
+          p.hud.hands++;
+        }
+
+        resetCommunityDOM();
+        dealSeatCardsDOM();
+        Sound.card();
+
+        const n = state.players.length;
+        const sbIdx = n === 2 ? state.dealerIdx : (state.dealerIdx + 1) % n;
+        const bbIdx = n === 2 ? (state.dealerIdx + 1) % n : (state.dealerIdx + 2) % n;
+
+        postBlind(state.players[sbIdx], state.config.sb, "SB");
+        postBlind(state.players[bbIdx], state.config.bb, "BB");
+        state.currentBet = Math.max(state.players[sbIdx].bet, state.players[bbIdx].bet);
+        state.minRaise = state.config.bb;
+
+        state.turnIdx = (bbIdx + 1) % n;
+        if (state.players[state.turnIdx].allIn) {
+          state.turnIdx = findNextActiveIndex(state.turnIdx);
+        }
+
+        if (heroRebought) {
+          showToast("Đã nạp thêm $1,000 chip luyện tập", "Tổng lời/lỗ vẫn được ghi nhận chính xác!");
+        }
+
+        updateEquityAndTrainer();
+        renderAll();
+        scheduleTurn();
+      }
+
+      function recordHandEvent(actor, actionText, actionType = "deal", revealAll = false) {
+        state.handLog.push({
+          phase: state.phase,
+          pot: state.pot,
+          actorId: actor ? actor.id : null,
+          actorName: actor ? actor.name : "Dealer",
+          actorInitials: actor ? actor.initials : "D",
+          actorColor: actor ? actor.color : "#8a7547",
+          actionText,
+          actionType,
+          revealAll,
+          community: state.community.map(c => ({ rank: c.rank, suit: c.suit })),
+          players: state.players.map(p => ({
+            id: p.id,
+            name: p.name,
+            initials: p.initials,
+            color: p.color,
+            isHuman: p.isHuman,
+            stack: p.stack,
+            bet: p.bet,
+            folded: p.folded,
+            allIn: p.allIn,
+            lastAction: p.lastAction,
+            isWinner: state.winnerIds.has(p.id),
+            cards: p.cards.map(c => ({ rank: c.rank, suit: c.suit }))
+          }))
+        });
+      }
+
+      function postBlind(player, amount, label) {
+        const paid = Math.min(player.stack, amount);
+        player.stack -= paid;
+        player.bet += paid;
+        player.totalContributed += paid;
+        state.pot += paid;
+        if (player.stack === 0) player.allIn = true;
+        player.lastAction = `${label} $${paid}`;
+        player.lastActionType = "check";
+        recordHandEvent(player, `Đặt ${label} $${paid}`, "check", false);
+      }
+
+      function getActivePlayers() {
+        return state.players.filter(p => !p.folded);
+      }
+
+      function getActionablePlayers() {
+        return state.players.filter(p => !p.folded && !p.allIn);
+      }
+
+      function findNextActiveIndex(fromIdx) {
+        const n = state.players.length;
+        for (let step = 1; step <= n; step++) {
+          const idx = (fromIdx + step) % n;
+          const p = state.players[idx];
+          if (!p.folded && !p.allIn) return idx;
+        }
+        return -1;
+      }
+
+      function scheduleTurn() {
+        clearTimeout(state.aiTimer);
+        if (state.phase === "SHOWDOWN" || state.phase === "IDLE") return;
+
+        const active = getActivePlayers();
+        if (active.length === 1) {
+          finishByFold(active[0]);
+          return;
+        }
+
+        if (isBettingRoundComplete()) {
+          advancePhase();
+          return;
+        }
+
+        const actionable = getActionablePlayers();
+        if (actionable.length <= 1 && actionable.every(p => p.bet === state.currentBet)) {
+          advancePhase();
+          return;
+        }
+
+        const current = state.players[state.turnIdx];
+        if (!current || current.folded || current.allIn) {
+          state.turnIdx = findNextActiveIndex(state.turnIdx);
+          if (state.turnIdx === -1) {
+            advancePhase();
+            return;
+          }
+        }
+
+        renderAll();
+        const actor = state.players[state.turnIdx];
+        if (actor.isHuman) {
+          updateHeroControls();
+          updateEquityAndTrainer();
+        } else {
+          disableHeroControls();
+          const delay = state.config.aiDelay + Math.floor(Math.random() * 260);
+          state.aiTimer = setTimeout(() => runAiTurn(actor), delay);
+        }
+      }
+
+      function isBettingRoundComplete() {
+        const actionable = getActionablePlayers();
+        if (actionable.length === 0) return true;
+        for (const p of actionable) {
+          if (!state.actedThisRound.has(p.id)) return false;
+          if (p.bet !== state.currentBet) return false;
+        }
+        return true;
+      }
+
+      function applyAction(player, type, raiseToAmount = 0) {
+        const toCall = Math.max(0, state.currentBet - player.bet);
+
+        if (type === "fold") {
+          player.folded = true;
+          player.lastAction = "Bỏ bài";
+          player.lastActionType = "fold";
+          Sound.fold();
+        } else if (type === "check") {
+          player.lastAction = "Xem bài";
+          player.lastActionType = "check";
+          Sound.check();
+        } else if (type === "call") {
+          const paid = Math.min(player.stack, toCall);
+          player.stack -= paid;
+          player.bet += paid;
+          player.totalContributed += paid;
+          state.pot += paid;
+          if (player.stack === 0) {
+            player.allIn = true;
+            player.lastAction = `All-In $${player.bet}`;
+            player.lastActionType = "allin";
+          } else {
+            player.lastAction = `Theo $${paid}`;
+            player.lastActionType = "call";
+          }
+          recordVpip(player, false);
+          Sound.chip();
+        } else if (type === "raise") {
+          const maxTotal = player.bet + player.stack;
+          const target = Math.min(maxTotal, Math.max(state.currentBet + state.minRaise, raiseToAmount));
+          const added = target - player.bet;
+          const raiseDelta = target - state.currentBet;
+          if (raiseDelta > state.minRaise) state.minRaise = raiseDelta;
+
+          player.stack -= added;
+          player.bet = target;
+          player.totalContributed += added;
+          state.pot += added;
+          if (target > state.currentBet) {
+            state.currentBet = target;
+            state.actedThisRound.clear();
+            if (state.phase === "PREFLOP") state.preflopAggressorId = player.id;
+          }
+
+          if (player.stack === 0) {
+            player.allIn = true;
+            player.lastAction = `All-In $${target}`;
+            player.lastActionType = "allin";
+          } else {
+            player.lastAction = toCall === 0 ? `Cược $${target}` : `Tố $${target}`;
+            player.lastActionType = "raise";
+          }
+          recordVpip(player, true);
+          Sound.chip();
+        }
+
+        recordHandEvent(player, player.lastAction || type, player.lastActionType || type, false);
+        state.actedThisRound.add(player.id);
+        elCoachPopover.classList.remove("open");
+        elRaisePanel.classList.remove("open");
+
+        const active = getActivePlayers();
+        if (active.length === 1) {
+          renderAll();
+          finishByFold(active[0]);
+          return;
+        }
+
+        if (isBettingRoundComplete()) {
+          renderAll();
+          state.aiTimer = setTimeout(() => advancePhase(), 380);
+        } else {
+          state.turnIdx = findNextActiveIndex(state.turnIdx);
+          scheduleTurn();
+        }
+      }
+
+      function recordVpip(player, isRaise) {
+        if (state.phase !== "PREFLOP") return;
+        if (player.isHuman) {
+          if (!state.stats.vpipRecordedThisHand) {
+            state.stats.vpipCount++;
+            state.stats.vpipRecordedThisHand = true;
+          }
+          if (isRaise && !state.stats.pfrRecordedThisHand) {
+            state.stats.pfrCount++;
+            state.stats.pfrRecordedThisHand = true;
+          }
+        } else {
+          if (!player._vpipThisHand) {
+            player.hud.vpip++;
+            player._vpipThisHand = true;
+          }
+          if (isRaise && !player._pfrThisHand) {
+            player.hud.pfr++;
+            player._pfrThisHand = true;
+          }
+        }
+      }
+
+      function advancePhase() {
+        for (const p of state.players) {
+          p.bet = 0;
+          if (!p.folded && !p.allIn) {
+            p.lastAction = null;
+            p.lastActionType = null;
+          }
+          p._vpipThisHand = false;
+          p._pfrThisHand = false;
+        }
+        state.currentBet = 0;
+        state.minRaise = state.config.bb;
+        state.actedThisRound.clear();
+
+        if (state.phase === "PREFLOP") {
+          state.phase = "FLOP";
+          state.community.push(state.deck.pop(), state.deck.pop(), state.deck.pop());
+          recordHandEvent(null, "Chia 3 lá Flop", "deal", false);
+          Sound.card();
+        } else if (state.phase === "FLOP") {
+          state.phase = "TURN";
+          state.community.push(state.deck.pop());
+          recordHandEvent(null, "Chia lá Turn", "deal", false);
+          Sound.card();
+        } else if (state.phase === "TURN") {
+          state.phase = "RIVER";
+          state.community.push(state.deck.pop());
+          recordHandEvent(null, "Chia lá River", "deal", false);
+          Sound.card();
+        } else if (state.phase === "RIVER") {
+          runShowdown();
+          return;
+        }
+
+        updateEquityAndTrainer();
+        renderAll();
+
+        const actionable = getActionablePlayers();
+        if (actionable.length <= 1) {
+          disableHeroControls();
+          state.aiTimer = setTimeout(() => advancePhase(), 850);
+          return;
+        }
+
+        state.turnIdx = findNextActiveIndex(state.dealerIdx);
+        scheduleTurn();
+      }
+
+      function finishByFold(winner) {
+        state.phase = "SHOWDOWN";
+        state.turnIdx = -1;
+        winner.stack += state.pot;
+        winner.wins++;
+        state.winnerIds.add(winner.id);
+        winner.lastAction = `+$${state.pot}`;
+        winner.lastActionType = "win";
+
+        if (winner.isHuman) {
+          state.stats.wins++;
+          Sound.win();
+        }
+
+        state.winningHandSummary = `🏆 ${winner.name} thắng (Đối thủ bỏ bài)`;
+        recordHandEvent(winner, `🏆 Thắng $${state.pot} (Đối thủ bỏ bài)`, "win", false);
+        showToast(`${winner.name} thắng $${state.pot}!`, "Tất cả đối thủ đã bỏ bài");
+        finishHandUI();
+      }
+
+      function runShowdown() {
+        state.phase = "SHOWDOWN";
+        state.turnIdx = -1;
+
+        const contenders = getActivePlayers();
+        const evalMap = new Map();
+        for (const p of contenders) {
+          evalMap.set(p.id, evaluateBestHand([...p.cards, ...state.community]));
+        }
+
+        const contributions = state.players
+          .filter(p => p.totalContributed > 0)
+          .map(p => ({ player: p, rem: p.totalContributed }));
+
+        const pots = [];
+        while (contributions.some(c => c.rem > 0)) {
+          const minRem = Math.min(...contributions.filter(c => c.rem > 0).map(c => c.rem));
+          let potSize = 0;
+          const eligible = [];
+          for (const c of contributions) {
+            if (c.rem > 0) {
+              const take = Math.min(c.rem, minRem);
+              c.rem -= take;
+              potSize += take;
+              if (!c.player.folded) eligible.push(c.player);
+            }
+          }
+          if (potSize > 0 && eligible.length > 0) pots.push({ amount: potSize, eligible });
+        }
+
+        const payouts = new Map();
+        for (const pot of pots) {
+          let bestScore = -1;
+          let winners = [];
+          for (const p of pot.eligible) {
+            const sc = evalMap.get(p.id).score;
+            if (sc > bestScore) {
+              bestScore = sc;
+              winners = [p];
+            } else if (sc === bestScore) {
+              winners.push(p);
+            }
+          }
+          const share = Math.floor(pot.amount / winners.length);
+          let remainder = pot.amount - share * winners.length;
+          for (const w of winners) {
+            const gain = share + (remainder > 0 ? 1 : 0);
+            if (remainder > 0) remainder--;
+            w.stack += gain;
+            payouts.set(w.id, (payouts.get(w.id) || 0) + gain);
+            state.winnerIds.add(w.id);
+          }
+        }
+
+        const mainWinners = [...state.winnerIds].map(id => state.players.find(p => p.id === id));
+        for (const w of mainWinners) {
+          w.wins++;
+          const ev = evalMap.get(w.id);
+          if (ev && ev.bestCards) {
+            for (const c of ev.bestCards) state.winningCardKeys.add(c.rank + c.suit);
+          }
+          w.lastAction = `+$${payouts.get(w.id)}`;
+          w.lastActionType = "win";
+        }
+
+        if (state.winnerIds.has("hero")) {
+          state.stats.wins++;
+          Sound.win();
+        }
+
+        const winnerNames = mainWinners.map(w => w.name).join(" & ");
+        const bestLabel = evalMap.get(mainWinners[0].id).label;
+        const totalWon = mainWinners.reduce((acc, w) => acc + (payouts.get(w.id) || 0), 0);
+
+        state.winningHandSummary = `🏆 ${bestLabel} • ${winnerNames}`;
+        recordHandEvent(mainWinners[0], `🏆 ${winnerNames} thắng $${totalWon} (${bestLabel})`, "win", true);
+        showToast(`${winnerNames} thắng $${totalWon}!`, `Tay bài: ${bestLabel}`);
+        finishHandUI();
+      }
+
+      function finishHandUI() {
+        disableHeroControls();
+        elActionButtons.style.display = "none";
+        elNextHandBar.classList.add("visible");
+        renderAll();
+
+        if (state.config.autoNext) {
+          state.aiTimer = setTimeout(() => {
+            if (state.phase === "SHOWDOWN") startNewHand();
+          }, 2900);
+        }
+      }
+
+      /* ======================== SMART AI DECISION ENGINE (5 LEVELS) ======================== */
+      const AI_DIFFICULTY = {
+        1: {
+          name: "Dễ",
+          mcIter: 50,
+          noise: 0.24,
+          mistakeRate: 0.24,
+          posWeight: 0.2,
+          boardAware: 0,
+          cbetSkill: 0.15,
+          semiBluffSkill: 0,
+          trapFreq: 0,
+          adaptStrength: 0,
+          bluffMult: 0.45,
+          desc: "AI chơi lỏng, hay phạm sai lầm Pot Odds, ít bluff và không thích nghi theo bạn."
+        },
+        2: {
+          name: "Vừa",
+          mcIter: 90,
+          noise: 0.14,
+          mistakeRate: 0.11,
+          posWeight: 0.5,
+          boardAware: 0.35,
+          cbetSkill: 0.42,
+          semiBluffSkill: 0.25,
+          trapFreq: 0.05,
+          adaptStrength: 0,
+          bluffMult: 0.78,
+          desc: "AI biết tính Pot Odds cơ bản và chơi đúng tính cách riêng, thỉnh thoảng bluff."
+        },
+        3: {
+          name: "Khá",
+          mcIter: 140,
+          noise: 0.08,
+          mistakeRate: 0.04,
+          posWeight: 0.85,
+          boardAware: 0.72,
+          cbetSkill: 0.76,
+          semiBluffSkill: 0.65,
+          trapFreq: 0.14,
+          adaptStrength: 0.35,
+          bluffMult: 1.0,
+          desc: "AI đánh chắc theo vị trí, biết C-bet, Semi-bluff bài đợi Thùng/Sảnh và chỉnh cỡ cược."
+        },
+        4: {
+          name: "Khó",
+          mcIter: 200,
+          noise: 0.045,
+          mistakeRate: 0.01,
+          posWeight: 1.0,
+          boardAware: 0.95,
+          cbetSkill: 0.92,
+          semiBluffSkill: 0.88,
+          trapFreq: 0.24,
+          adaptStrength: 0.75,
+          bluffMult: 1.15,
+          desc: "AI đọc mặt bài ướt/khô chuẩn, biết bẫy (slow-play) bài mạnh và khai thác VPIP/PFR của bạn."
+        },
+        5: {
+          name: "Rất khó",
+          mcIter: 260,
+          noise: 0.02,
+          mistakeRate: 0,
+          posWeight: 1.15,
+          boardAware: 1.0,
+          cbetSkill: 1.0,
+          semiBluffSkill: 1.0,
+          trapFreq: 0.30,
+          adaptStrength: 1.0,
+          bluffMult: 1.25,
+          desc: "AI cấp Pro GTO+: độ chính xác cao, phân cực River, ép vị trí tối đa và khắc chế sâu lối chơi của bạn."
+        }
+      };
+
+      function analyzeBoardTexture(community) {
+        if (!community || community.length < 3) {
+          return { wetness: 0, isPaired: false, flushThreat: 0, straightThreat: 0 };
+        }
+        const suitCounts = new Map();
+        const rankCounts = new Map();
+        const uniqueRanks = [];
+        for (const c of community) {
+          suitCounts.set(c.suit, (suitCounts.get(c.suit) || 0) + 1);
+          rankCounts.set(c.rank, (rankCounts.get(c.rank) || 0) + 1);
+          if (!uniqueRanks.includes(c.rank)) uniqueRanks.push(c.rank);
+        }
+        uniqueRanks.sort((a, b) => a - b);
+
+        const maxSuit = Math.max(...suitCounts.values());
+        const isPaired = Math.max(...rankCounts.values()) >= 2;
+        const flushThreat = maxSuit >= 4 ? 1 : maxSuit === 3 ? 0.72 : maxSuit === 2 ? 0.32 : 0;
+
+        // Straight connectivity: how many ranks fall within a 5-card window
+        let maxConnected = 1;
+        const extRanks = uniqueRanks.includes(14) ? [1, ...uniqueRanks] : uniqueRanks;
+        for (let i = 0; i < extRanks.length; i++) {
+          let cnt = 1;
+          for (let j = i + 1; j < extRanks.length; j++) {
+            if (extRanks[j] - extRanks[i] <= 4) cnt++;
+          }
+          if (cnt > maxConnected) maxConnected = cnt;
+        }
+        const straightThreat = maxConnected >= 4 ? 0.95 : maxConnected === 3 ? 0.6 : maxConnected === 2 ? 0.25 : 0;
+        const wetness = Math.min(1, flushThreat * 0.55 + straightThreat * 0.45);
+        return { wetness, isPaired, flushThreat, straightThreat };
+      }
+
+      function detectDraws(holeCards, community) {
+        if (!community || community.length < 3 || community.length >= 5) {
+          return { hasFlushDraw: false, hasOESD: false, strongDraw: false };
+        }
+        const all = [...holeCards, ...community];
+        const suitCounts = new Map();
+        for (const c of all) suitCounts.set(c.suit, (suitCounts.get(c.suit) || 0) + 1);
+        const hasFlushDraw = [...suitCounts.values()].some(v => v === 4);
+
+        const uniq = [...new Set(all.map(c => c.rank))].sort((a, b) => a - b);
+        if (uniq.includes(14)) uniq.unshift(1);
+        let hasOESD = false;
+        for (let i = 0; i <= uniq.length - 4; i++) {
+          if (uniq[i + 3] - uniq[i] === 3) {
+            hasOESD = true;
+            break;
+          }
+        }
+        return { hasFlushDraw, hasOESD, strongDraw: hasFlushDraw || hasOESD };
+      }
+
+      function getHeroExploitAdjustments(adaptStrength) {
+        const zero = { bluffDelta: 0, valueSizeDelta: 0, callDownDelta: 0, trapDelta: 0 };
+        if (adaptStrength <= 0 || state.stats.hands < 5) return zero;
+        const hero = state.players[0];
+        if (!hero || hero.folded) return zero;
+
+        const vpip = state.stats.vpipCount / state.stats.hands;
+        const pfr = state.stats.pfrCount / state.stats.hands;
+        const adj = { ...zero };
+
+        if (vpip > 0.45) {
+          // Hero is loose/calling station -> bluff less, value bet bigger
+          adj.bluffDelta -= 0.14 * adaptStrength;
+          adj.valueSizeDelta += 0.18 * adaptStrength;
+          adj.callDownDelta -= 0.04 * adaptStrength;
+        } else if (vpip < 0.22) {
+          // Hero is tight/nit -> steal & bluff more, respect Hero's raises
+          adj.bluffDelta += 0.14 * adaptStrength;
+          adj.callDownDelta += 0.06 * adaptStrength;
+        }
+
+        if (pfr > 0.28) {
+          // Hero is hyper-aggressive -> trap more and call lighter
+          adj.trapDelta += 0.14 * adaptStrength;
+          adj.callDownDelta -= 0.05 * adaptStrength;
+        }
+        return adj;
+      }
+
+      function runAiTurn(ai) {
+        const prof = ai.profile;
+        const diff = AI_DIFFICULTY[state.config.difficulty] || AI_DIFFICULTY[3];
+        const toCall = Math.max(0, state.currentBet - ai.bet);
+        const activeCount = Math.max(1, getActivePlayers().length - 1);
+        const potOdds = toCall > 0 ? toCall / (state.pot + toCall) : 0;
+        const canRaise = ai.stack > toCall;
+        const minRaiseTo = state.currentBet + state.minRaise;
+
+        // 1. Hand Strength / Equity
+        let strength = 0.5;
+        if (state.phase === "PREFLOP") {
+          strength = preflopStrength(ai.cards[0], ai.cards[1]);
+        } else {
+          strength = estimateEquity(ai.cards, state.community, activeCount, diff.mcIter);
+        }
+
+        // 2. Positional Awareness (UTG -> MP -> CO -> BTN)
+        const n = state.players.length;
+        const idx = state.players.indexOf(ai);
+        const relPos = (idx - state.dealerIdx + n) % n; // 0 = BTN, 1 = SB, 2 = BB, 3 = UTG...
+        const isBTN = relPos === 0;
+        const isCO = n >= 4 && relPos === n - 1;
+        const isLatePos = isBTN || isCO;
+        const isEarlyPos = n >= 5 && (relPos === 3 || relPos === 4);
+
+        let posAdj = 0;
+        if (isBTN) posAdj = 0.07;
+        else if (isCO) posAdj = 0.04;
+        else if (isEarlyPos) posAdj = -0.05;
+        strength += posAdj * diff.posWeight;
+
+        // 3. Board Texture, Draws, C-Bet & Exploitative Hero Profiling
+        const texture = analyzeBoardTexture(state.community);
+        const draws = detectDraws(ai.cards, state.community);
+        const exploit = getHeroExploitAdjustments(diff.adaptStrength);
+        const isPFA = state.preflopAggressorId === ai.id;
+
+        // Slight controlled noise scaled by difficulty
+        const noise = (Math.random() - 0.5) * diff.noise;
+        const perceived = Math.max(0.04, Math.min(0.99, strength + noise));
+
+        // 4. Beginner Mistake Injection (Level 1-2 only)
+        if (diff.mistakeRate > 0 && Math.random() < diff.mistakeRate) {
+          if (toCall === 0) {
+            if (Math.random() < 0.35 && canRaise) {
+              applyAction(ai, "raise", roundChip(Math.max(state.config.bb, state.pot * 0.4)));
+            } else {
+              applyAction(ai, "check");
+            }
+            return;
+          } else {
+            if (toCall <= state.pot * 0.8 && Math.random() < 0.65) {
+              applyAction(ai, "call");
+            } else {
+              applyAction(ai, "fold");
+            }
+            return;
+          }
+        }
+
+        // Compute effective bluff & semi-bluff intent
+        const effBluffFreq = Math.max(0.02, prof.bluffFreq * diff.bluffMult + exploit.bluffDelta);
+        const wantsSemiBluff = draws.strongDraw && Math.random() < (0.52 * diff.semiBluffSkill + prof.aggression * 0.25);
+        const wantsRiverPolarBluff = state.phase === "RIVER" && perceived < 0.28 && Math.random() < (effBluffFreq * (diff.boardAware * 0.8 + 0.3));
+        const wantsBluff = wantsSemiBluff || wantsRiverPolarBluff || (Math.random() < effBluffFreq && (state.phase !== "PREFLOP" || isLatePos));
+
+        // 5. Slow-play / Trap check on dry boards with monster hands (Level 3-5)
+        const isMonster = state.phase !== "PREFLOP" && state.phase !== "RIVER" && perceived > 0.86;
+        const shouldTrap = isMonster && texture.wetness < 0.45 && Math.random() < (diff.trapFreq + exploit.trapDelta);
+
+        // 6. Dynamic Bet Sizing based on Board Texture & Street
+        const wetSizingBonus = texture.wetness * 0.28 * diff.boardAware;
+        const baseSizing = state.phase === "PREFLOP"
+          ? (isLatePos ? 2.5 : 3.0) * state.config.bb
+          : state.pot * Math.max(0.33, Math.min(0.95, 0.48 + wetSizingBonus + exploit.valueSizeDelta));
+
+        /* ---------- BRANCH A: NO BET TO CALL (CHECK OR BET) ---------- */
+        if (toCall === 0) {
+          if (shouldTrap) {
+            applyAction(ai, "check");
+            return;
+          }
+
+          // Continuation Bet (C-Bet) on Flop/Turn by Pre-flop Aggressor
+          const cbetChance = isPFA && (state.phase === "FLOP" || state.phase === "TURN")
+            ? (texture.wetness < 0.45 ? 0.78 : 0.48) * diff.cbetSkill
+            : 0;
+          const wantsCbet = cbetChance > 0 && Math.random() < cbetChance;
+
+          const valueBetThresh = state.phase === "PREFLOP"
+            ? 0.50 + prof.tightness * 0.16 - posAdj * diff.posWeight
+            : 0.56 + prof.tightness * 0.12 - (diff.boardAware * 0.04);
+
+          if (canRaise && (perceived > valueBetThresh || wantsCbet || (wantsBluff && Math.random() < prof.aggression + 0.15))) {
+            let sizing = baseSizing;
+            if (state.phase !== "PREFLOP") {
+              if (wantsCbet && perceived < 0.62 && texture.wetness < 0.45) {
+                sizing = state.pot * 0.38; // Small efficient C-bet on dry board
+              } else if (perceived > 0.82 || wantsRiverPolarBluff) {
+                sizing = state.pot * (0.72 + wetSizingBonus * 0.4); // Polarized large value/bluff
+              }
+            }
+            const betAmt = roundChip(Math.max(state.config.bb, sizing));
+            applyAction(ai, "raise", betAmt);
+            return;
+          }
+
+          applyAction(ai, "check");
+          return;
+        }
+
+        /* ---------- BRANCH B: FACING A BET (FOLD, CALL, OR RAISE) ---------- */
+        // Implied odds bonus when holding a strong draw on Flop/Turn
+        const drawBonus = draws.strongDraw ? 0.11 * diff.semiBluffSkill : 0;
+        const effectiveThreshold = Math.max(
+          0.08,
+          potOdds + (prof.tightness - 0.5) * 0.14 - prof.callLoose * 0.10 + exploit.callDownDelta - drawBonus
+        );
+
+        // Value Raise / 3-Bet
+        const raiseThreshold = Math.max(0.68, potOdds + 0.24 - (isLatePos ? 0.03 * diff.posWeight : 0));
+        if (canRaise && !shouldTrap && perceived > raiseThreshold && Math.random() < Math.min(0.95, prof.aggression + 0.12 * diff.boardAware)) {
+          const raiseTarget = roundChip(Math.max(minRaiseTo, state.currentBet + Math.max(baseSizing, state.minRaise)));
+          applyAction(ai, "raise", raiseTarget);
+          return;
+        }
+
+        // Semi-bluff Check-Raise / 3-Bet Bluff
+        if (canRaise && (wantsSemiBluff || (wantsBluff && toCall <= state.pot * 0.55)) && Math.random() < (prof.aggression * 0.45 + 0.1 * diff.semiBluffSkill)) {
+          const bluffTarget = roundChip(Math.max(minRaiseTo, state.currentBet * (state.phase === "PREFLOP" ? 2.8 : 2.35)));
+          applyAction(ai, "raise", bluffTarget);
+          return;
+        }
+
+        // Call if equity + implied odds beat threshold (or cheap BB defense)
+        const cheapDefend = toCall <= state.config.bb && perceived > (0.28 - 0.04 * diff.posWeight);
+        if (perceived >= effectiveThreshold || cheapDefend) {
+          applyAction(ai, "call");
+          return;
+        }
+
+        applyAction(ai, "fold");
+      }
+
+      function roundChip(val) {
+        return Math.max(state.config.bb, Math.round(val / 10) * 10);
+      }
+
+      /* ======================== TRAINER & AI COACH ======================== */
+      function updateEquityAndTrainer() {
+        const hero = state.players[0];
+        if (!hero || hero.cards.length < 2) return;
+
+        const evalRes = evaluateBestHand([...hero.cards, ...state.community]);
+        elHandBadge.textContent = evalRes.label;
+
+        if (hero.folded) {
+          elEquityPct.textContent = "0%";
+          elEquityFill.style.width = "0%";
+          elPotOdds.textContent = "Đã bỏ bài";
+          return;
+        }
+
+        const oppCount = Math.max(1, getActivePlayers().length - 1);
+        const eq = estimateEquity(hero.cards, state.community, oppCount, 180);
+        state.heroEquity = eq;
+        const pct = Math.round(eq * 100);
+        elEquityPct.textContent = `${pct}%`;
+        elEquityFill.style.width = `${pct}%`;
+
+        const toCall = Math.max(0, state.currentBet - hero.bet);
+        if (toCall > 0) {
+          const po = Math.round((toCall / (state.pot + toCall)) * 100);
+          elPotOdds.textContent = `Pot Odds: ${po}%`;
+        } else {
+          elPotOdds.textContent = `Pot Odds: 0% (Miễn phí)`;
+        }
+      }
+
+      function showCoachAdvice() {
+        const hero = state.players[0];
+        if (!hero || hero.folded || state.phase === "SHOWDOWN") {
+          elCoachRec.textContent = "💡 AI Coach";
+          elCoachBody.textContent = "Ván bài đã kết thúc hoặc bạn đã bỏ bài. Hãy chia ván mới để tiếp tục luyện tập!";
+          elCoachPopover.classList.add("open");
+          return;
+        }
+
+        const eq = Math.round(state.heroEquity * 100);
+        const toCall = Math.max(0, state.currentBet - hero.bet);
+        const potOdds = toCall > 0 ? Math.round((toCall / (state.pot + toCall)) * 100) : 0;
+        const evalRes = evaluateBestHand([...hero.cards, ...state.community]);
+        const oppCount = Math.max(1, getActivePlayers().length - 1);
+
+        let rec = "";
+        let reason = "";
+
+        if (toCall === 0) {
+          if (eq >= 62) {
+            const suggest = roundChip(Math.max(state.config.bb, state.pot * 0.65));
+            rec = `🔥 Khuyên: CƯỢC (Bet ~$${suggest})`;
+            reason = `Tay bài "${evalRes.label}" có tỉ lệ thắng ${eq}% trước ${oppCount} đối thủ — vượt trội hoàn toàn. Hãy Value Bet khoảng 60-70% Pot để tối đa hóa lợi nhuận.`;
+          } else if (eq >= 42) {
+            rec = "⚖️ Khuyên: XEM BÀI (Check) hoặc Cược nhỏ";
+            reason = `Tỉ lệ thắng ${eq}% (${evalRes.label}) ở mức trung bình khá. Check để kiểm soát Pot (Pot Control) hoặc cược nhỏ 1/3 Pot để thăm dò.`;
+          } else {
+            rec = "🛡️ Khuyên: XEM BÀI (Check)";
+            reason = `Tỉ lệ thắng chỉ ${eq}%. Bạn được xem lá tiếp theo miễn phí — không nên mạo hiểm chip khi chưa có bài đợi mạnh.`;
+          }
+        } else {
+          const evEdge = eq - potOdds;
+          if (eq >= 68 && hero.stack > toCall) {
+            const raiseAmt = roundChip(Math.max(state.currentBet + state.minRaise, state.currentBet + state.pot * 0.6));
+            rec = `🚀 Khuyên: TỐ (Raise lên ~$${raiseAmt})`;
+            reason = `Tỉ lệ thắng ${eq}% vượt xa Pot Odds (${potOdds}%). Với "${evalRes.label}", bạn đang dẫn trước rất xa — hãy Raise để xây Pot lớn ngay lúc này!`;
+          } else if (evEdge >= 4) {
+            rec = `✅ Khuyên: THEO (Call $${toCall})`;
+            reason = `Toán học ủng hộ bạn (+EV): Tỉ lệ thắng ${eq}% > Pot Odds ${potOdds}%. Theo bài là quyết định có lời về dài hạn.`;
+          } else if (evEdge >= -5 && state.phase !== "RIVER") {
+            rec = `🤔 Khuyên: CÂN NHẮC THEO hoặc BỎ`;
+            reason = `Tỉ lệ thắng ${eq}% khá sát Pot Odds ${potOdds}%. Nếu bạn có bài đợi Thùng/Sảnh (Implied Odds cao), có thể Call; ngược lại Fold sẽ an toàn hơn.`;
+          } else {
+            rec = "🛑 Khuyên: BỎ BÀI (Fold)";
+            reason = `Quyết định -EV: Cần thắng ít nhất ${potOdds}% để Call $${toCall} có lời, nhưng tỉ lệ thắng thực tế chỉ khoảng ${eq}% (${evalRes.label}). Bỏ bài để bảo toàn stack!`;
+          }
+        }
+
+        elCoachRec.textContent = rec;
+        elCoachBody.textContent = reason;
+        elCoachPopover.classList.add("open");
+      }
+
+      /* ======================== UI CONTROLS ======================== */
+      function disableHeroControls() {
+        btnFold.disabled = true;
+        btnCall.disabled = true;
+        btnRaise.disabled = true;
+        elRaisePanel.classList.remove("open");
+      }
+
+      function updateHeroControls() {
+        const hero = state.players[0];
+        if (!hero || hero.folded || hero.allIn || state.players[state.turnIdx] !== hero) {
+          disableHeroControls();
+          return;
+        }
+
+        const toCall = Math.max(0, state.currentBet - hero.bet);
+        btnFold.disabled = false;
+        btnCall.disabled = false;
+
+        if (toCall === 0) {
+          elCallLabel.textContent = "Xem bài";
+          elCallSub.textContent = "Check";
+          elRaiseLabel.textContent = "Cược";
+          elRaiseSub.textContent = "Bet";
+        } else {
+          const callAmt = Math.min(hero.stack, toCall);
+          elCallLabel.textContent = callAmt === hero.stack ? "All-In" : "Theo";
+          elCallSub.textContent = `$${callAmt}`;
+          elRaiseLabel.textContent = "Tố";
+          elRaiseSub.textContent = "Raise";
+        }
+
+        const maxTotal = hero.bet + hero.stack;
+        const minTotal = Math.min(maxTotal, Math.max(state.config.bb, state.currentBet + state.minRaise));
+        const canRaise = hero.stack > toCall;
+        btnRaise.disabled = !canRaise;
+
+        if (canRaise) {
+          elRaiseSlider.min = minTotal;
+          elRaiseSlider.max = maxTotal;
+          elRaiseSlider.value = minTotal;
+          elRaiseValue.textContent = `$${minTotal}`;
+        }
+      }
+
+      /* ======================== SMOOTH DIFF-BASED RENDERING ======================== */
+      function updateCommunityDOM() {
+        // Mount only newly dealt community cards (no flicker!)
+        for (let i = mountedCommunityCount; i < state.community.length; i++) {
+          const card = state.community[i];
+          const cardEl = createCardElement(card, "", false, true);
+          const stagger = (i - mountedCommunityCount) * 85;
+          cardEl.style.transitionDelay = `${stagger}ms`;
+          communitySlots[i].innerHTML = "";
+          communitySlots[i].appendChild(cardEl);
+          setTimeout(() => { cardEl.style.transitionDelay = "0ms"; }, 550 + stagger);
+        }
+        mountedCommunityCount = state.community.length;
+
+        // Patch winning / dimmed highlight states in-place
+        const hasWinnerCards = state.winningCardKeys.size > 0;
+        for (let i = 0; i < state.community.length; i++) {
+          const cardEl = communitySlots[i].firstElementChild;
+          if (!cardEl) continue;
+          const isWin = state.winningCardKeys.has(cardEl.dataset.cardKey);
+          cardEl.classList.toggle("winning-card", isWin);
+          cardEl.classList.toggle("dimmed", hasWinnerCards && !isWin);
+        }
+      }
+
+      function updateSeatsDOM() {
+        const showAllCards = state.phase === "SHOWDOWN" && getActivePlayers().length > 1;
+        const hasWinnerCards = state.winningCardKeys.size > 0;
+
+        state.players.forEach((p, idx) => {
+          const ref = seatDomMap.get(p.id);
+          if (!ref) return;
+
+          const isTurn = idx === state.turnIdx && state.phase !== "SHOWDOWN";
+          const isDealer = idx === state.dealerIdx;
+          const isWinner = state.winnerIds.has(p.id);
+
+          ref.root.classList.toggle("folded", p.folded);
+          ref.root.classList.toggle("active-turn", isTurn);
+          ref.root.classList.toggle("winner-seat", isWinner);
+
+          ref.dealerBtn.classList.toggle("visible", isDealer);
+          ref.stackEl.textContent = `$${p.stack.toLocaleString("en-US")}`;
+
+          // Bet pill
+          if (p.bet > 0) {
+            ref.betVal.textContent = `$${p.bet}`;
+            ref.betWrap.classList.add("visible");
+          } else {
+            ref.betWrap.classList.remove("visible");
+          }
+
+          // Action pill (only animate bump when text changes)
+          if (p.lastAction) {
+            if (ref.lastActionText !== p.lastAction) {
+              ref.actionPill.textContent = p.lastAction;
+              ref.actionPill.className = `action-pill visible act-${p.lastActionType || "check"}`;
+              void ref.actionPill.offsetWidth; // trigger single smooth bump
+              ref.actionPill.classList.add("pop");
+              ref.lastActionText = p.lastAction;
+            }
+          } else {
+            ref.actionPill.classList.remove("visible", "pop");
+            ref.lastActionText = null;
+          }
+
+          // Smooth card flip & highlight in-place (no DOM rebuild!)
+          const reveal = p.isHuman || (showAllCards && !p.folded);
+          ref.cardEls.forEach(cardEl => {
+            cardEl.classList.toggle("face-down", !reveal);
+            const isWin = reveal && state.winningCardKeys.has(cardEl.dataset.cardKey);
+            cardEl.classList.toggle("winning-card", isWin);
+            cardEl.classList.toggle("dimmed", hasWinnerCards && reveal && !isWin);
+          });
+        });
+      }
+
+      function updateHeroPnlPill() {
+        const hero = state.players[0];
+        if (!hero) return;
+        const pnl = hero.stack - hero.totalBuyIn;
+        const formatted = pnl > 0 ? `+$${pnl.toLocaleString("en-US")}` : pnl < 0 ? `-$${Math.abs(pnl).toLocaleString("en-US")}` : "$0";
+        elHeroPnlPill.textContent = formatted;
+        elHeroPnlPill.classList.toggle("positive", pnl > 0);
+        elHeroPnlPill.classList.toggle("negative", pnl < 0);
+
+        if (pnl !== state.lastHeroPnl) {
+          elHeroPnlPill.classList.add("bump");
+          setTimeout(() => elHeroPnlPill.classList.remove("bump"), 280);
+          state.lastHeroPnl = pnl;
+        }
+      }
+
+      function renderAll() {
+        elApp.classList.toggle("four-color", state.config.fourColor);
+        const diffName = (AI_DIFFICULTY[state.config.difficulty] || AI_DIFFICULTY[3]).name;
+        elTableMeta.textContent = `$${state.config.sb}/$${state.config.bb} • Ván #${state.handNumber} • AI: ${diffName}`;
+
+        if (state.pot !== state.lastPotRendered) {
+          elPotAmount.textContent = `$${state.pot.toLocaleString("en-US")}`;
+          elPotDisplay.classList.add("pot-pulse");
+          setTimeout(() => elPotDisplay.classList.remove("pot-pulse"), 240);
+          state.lastPotRendered = state.pot;
+        }
+
+        elPhaseBanner.textContent = state.phase;
+        if (state.phase === "SHOWDOWN" && state.winningHandSummary) {
+          elWinningHandBanner.textContent = state.winningHandSummary;
+          elWinningHandBanner.classList.add("visible");
+        } else {
+          elWinningHandBanner.classList.remove("visible");
+        }
+        updateHeroPnlPill();
+        updateCommunityDOM();
+        updateSeatsDOM();
+      }
+
+      function showToast(title, sub) {
+        elResultTitle.textContent = title;
+        elResultSub.textContent = sub;
+        elResultToast.classList.add("visible");
+      }
+
+      /* ======================== LEADERBOARD RENDERING ======================== */
+      function renderLeaderboard() {
+        const sorted = [...state.players].sort((a, b) => {
+          const pnlA = a.stack - a.totalBuyIn;
+          const pnlB = b.stack - b.totalBuyIn;
+          return pnlB - pnlA || b.stack - a.stack;
+        });
+
+        const medals = ["🥇", "🥈", "🥉"];
+        const html = sorted.map((p, idx) => {
+          const pnl = p.stack - p.totalBuyIn;
+          const pnlText = pnl > 0 ? `+$${pnl.toLocaleString("en-US")}` : pnl < 0 ? `-$${Math.abs(pnl).toLocaleString("en-US")}` : "$0";
+          const pnlCls = pnl > 0 ? "pos" : pnl < 0 ? "neg" : "zero";
+          const styleText = p.isHuman ? "Người chơi • Đang luyện tập" : p.profile.style;
+          const winRate = p.hud.hands > 0 ? Math.round((p.wins / p.hud.hands) * 100) : 0;
+
+          return `
+            <div class="lb-row ${p.isHuman ? "is-hero" : ""}">
+              <div class="lb-rank">${medals[idx] || `#${idx + 1}`}</div>
+              <div class="avatar" style="background:${p.color}; width:32px; height:32px;">${p.initials}</div>
+              <div class="lb-info">
+                <div class="lb-name">${p.name}</div>
+                <div class="lb-style">${styleText} • Thắng ${p.wins} ván (${winRate}%)</div>
+              </div>
+              <div class="lb-nums">
+                <div class="lb-pnl ${pnlCls}">${pnlText}</div>
+                <div class="lb-stack">Chip: $${p.stack.toLocaleString("en-US")}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        $("leaderboardList").innerHTML = html;
+      }
+
+      /* ======================== HAND REPLAY MODAL ======================== */
+      function renderMiniCard(card) {
+        if (!card) return `<div class="mini-card empty"></div>`;
+        return `<div class="mini-card suit-${card.suit}"><span class="mc-r">${RANK_STR[card.rank]}</span><span class="mc-s">${SUIT_SYMBOL[card.suit]}</span></div>`;
+      }
+
+      function renderTinyCards(cards) {
+        return cards.map(c => `<span class="tiny-card suit-${c.suit}">${RANK_STR[c.rank]}${SUIT_SYMBOL[c.suit]}</span>`).join("");
+      }
+
+      function renderReplayStep() {
+        const log = state.handLog;
+        if (!log.length) return;
+        const idx = Math.max(0, Math.min(log.length - 1, state.replayIndex));
+        state.replayIndex = idx;
+        const step = log[idx];
+
+        $("replayModalTitle").textContent = `🎬 Xem lại ván #${state.handNumber}`;
+        $("replayStepCounter").textContent = `${idx + 1} / ${log.length}`;
+        $("btnReplayPrev").disabled = idx === 0;
+        $("btnReplayNext").disabled = idx === log.length - 1;
+
+        let boardHtml = "";
+        for (let i = 0; i < 5; i++) {
+          boardHtml += renderMiniCard(step.community[i] || null);
+        }
+
+        const playersHtml = step.players.map(p => {
+          const isActor = p.id === step.actorId;
+          const showCards = p.isHuman || (step.revealAll && !p.folded);
+          const cardsHtml = showCards && p.cards.length
+            ? `<div class="replay-p-cards">${renderTinyCards(p.cards)}</div>`
+            : "";
+          const statusTag = p.folded
+            ? `<span style="color:#8f9995;">Bỏ bài</span>`
+            : p.bet > 0
+              ? `<span style="color:#f4d68c; font-weight:700;">Cược $${p.bet}</span>`
+              : p.isWinner
+                ? `<span style="color:#5ce09e; font-weight:800;">Thắng</span>`
+                : `<span style="color:#8fa19a;">—</span>`;
+
+          return `
+            <div class="replay-p-row ${isActor ? "is-actor" : ""} ${p.folded ? "is-folded" : ""}">
+              <div class="replay-p-left">
+                <div class="avatar" style="background:${p.color}; width:22px; height:22px; font-size:10px;">${p.initials}</div>
+                <span style="font-weight:700; color:#f0ece3;">${p.name}</span>
+                ${cardsHtml}
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; font-variant-numeric:tabular-nums;">
+                ${statusTag}
+                <span style="color:#eccb77; font-weight:800;">$${p.stack.toLocaleString("en-US")}</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        $("replayContent").innerHTML = `
+          <div class="replay-top-meta">
+            <span class="replay-phase-tag">${step.phase}</span>
+            <span class="replay-pot-tag">POT: $${step.pot.toLocaleString("en-US")}</span>
+          </div>
+          <div class="replay-board-box">
+            <div class="replay-cards-row">${boardHtml}</div>
+          </div>
+          <div class="replay-action-card">
+            <div class="avatar" style="background:${step.actorColor}; width:32px; height:32px;">${step.actorInitials}</div>
+            <div class="replay-action-text">
+              <div class="replay-actor">${step.actorName}</div>
+              <div class="replay-move">${step.actionText}</div>
+            </div>
+          </div>
+          <div class="replay-players-list">${playersHtml}</div>
+        `;
+      }
+
+      function openReplayModal() {
+        if (!state.handLog.length) return;
+        clearTimeout(state.aiTimer); // Pause auto-next while reviewing
+        state.replayIndex = 0;
+        renderReplayStep();
+        $("replayModal").classList.add("open");
+      }
+
+      /* ======================== EVENT LISTENERS ======================== */
+      btnFold.addEventListener("click", () => {
+        const hero = state.players[0];
+        if (state.players[state.turnIdx] === hero) applyAction(hero, "fold");
+      });
+
+      btnCall.addEventListener("click", () => {
+        const hero = state.players[0];
+        if (state.players[state.turnIdx] !== hero) return;
+        const toCall = Math.max(0, state.currentBet - hero.bet);
+        applyAction(hero, toCall === 0 ? "check" : "call");
+      });
+
+      btnRaise.addEventListener("click", () => {
+        const hero = state.players[0];
+        if (state.players[state.turnIdx] !== hero) return;
+        if (!elRaisePanel.classList.contains("open")) {
+          elRaisePanel.classList.add("open");
+          elRaiseLabel.textContent = "Xác nhận";
+          elRaiseSub.textContent = `$${elRaiseSlider.value}`;
+          return;
+        }
+        applyAction(hero, "raise", parseInt(elRaiseSlider.value, 10));
+      });
+
+      elRaiseSlider.addEventListener("input", () => {
+        elRaiseValue.textContent = `$${elRaiseSlider.value}`;
+        if (elRaisePanel.classList.contains("open")) {
+          elRaiseSub.textContent = `$${elRaiseSlider.value}`;
+        }
+      });
+
+      document.querySelectorAll(".preset-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const min = parseInt(elRaiseSlider.min, 10);
+          const max = parseInt(elRaiseSlider.max, 10);
+          const preset = btn.dataset.preset;
+          let target = min;
+          if (preset === "min") target = min;
+          else if (preset === "half") target = roundChip(state.currentBet + state.pot * 0.5);
+          else if (preset === "threeq") target = roundChip(state.currentBet + state.pot * 0.75);
+          else if (preset === "pot") target = roundChip(state.currentBet + state.pot);
+          else if (preset === "allin") target = max;
+
+          target = Math.max(min, Math.min(max, target));
+          elRaiseSlider.value = target;
+          elRaiseValue.textContent = `$${target}`;
+          elRaiseSub.textContent = `$${target}`;
+        });
+      });
+
+      $("btnNextHand").addEventListener("click", () => startNewHand());
+      $("btnReplayHand").addEventListener("click", () => openReplayModal());
+      $("btnReplayPrev").addEventListener("click", () => {
+        if (state.replayIndex > 0) {
+          state.replayIndex--;
+          renderReplayStep();
+        }
+      });
+      $("btnReplayNext").addEventListener("click", () => {
+        if (state.replayIndex < state.handLog.length - 1) {
+          state.replayIndex++;
+          renderReplayStep();
+        }
+      });
+
+      // Leaderboard open
+      $("btnLeaderboard").addEventListener("click", () => {
+        renderLeaderboard();
+        $("leaderboardModal").classList.add("open");
+      });
+
+      // Clicking P&L pill also opens Leaderboard for quick inspection
+      elHeroPnlPill.style.cursor = "pointer";
+      elHeroPnlPill.addEventListener("click", () => {
+        renderLeaderboard();
+        $("leaderboardModal").classList.add("open");
+      });
+
+      // Top bar controls
+      $("btnCamera").addEventListener("click", () => {
+        state.cameraMode = (state.cameraMode + 1) % 3;
+        elCameraRig.classList.remove("view-top", "view-low");
+        if (state.cameraMode === 1) elCameraRig.classList.add("view-top");
+        else if (state.cameraMode === 2) elCameraRig.classList.add("view-low");
+      });
+
+      $("btnCoachToggle").addEventListener("click", () => {
+        state.coachEnabled = !state.coachEnabled;
+        $("btnCoachToggle").classList.toggle("active", state.coachEnabled);
+        elTrainerStrip.classList.toggle("hidden", !state.coachEnabled);
+        if (!state.coachEnabled) elCoachPopover.classList.remove("open");
+      });
+
+      $("btnCoachHint").addEventListener("click", () => showCoachAdvice());
+      $("btnCloseCoach").addEventListener("click", () => elCoachPopover.classList.remove("open"));
+
+      $("btnSound").addEventListener("click", () => {
+        const next = !Sound.isEnabled();
+        Sound.setEnabled(next);
+        $("btnSound").textContent = next ? "🔊" : "🔇";
+      });
+
+      $("btnStats").addEventListener("click", () => {
+        const s = state.stats;
+        const hero = state.players[0];
+        const winRate = s.hands > 0 ? Math.round((s.wins / s.hands) * 100) : 0;
+        const vpip = s.hands > 0 ? Math.round((s.vpipCount / s.hands) * 100) : 0;
+        const pfr = s.hands > 0 ? Math.round((s.pfrCount / s.hands) * 100) : 0;
+        const pnl = hero.stack - hero.totalBuyIn;
+
+        $("statHands").textContent = s.hands;
+        $("statWinRate").textContent = `${winRate}%`;
+        $("statVpip").textContent = `${vpip}% / ${pfr}%`;
+        $("statProfit").textContent = `${pnl > 0 ? "+" : pnl < 0 ? "-" : ""}$${Math.abs(pnl).toLocaleString("en-US")}`;
+        $("statProfit").style.color = pnl >= 0 ? "#5ce09e" : "#ff858d";
+        $("statsModal").classList.add("open");
+      });
+
+      $("btnSettings").addEventListener("click", () => {
+        $("settingsModal").classList.add("open");
+      });
+
+      // Tap any AI seat to inspect their HUD profile
+      elSeatsLayer.addEventListener("click", e => {
+        const seat = e.target.closest(".seat");
+        if (!seat) return;
+        const id = seat.dataset.playerId;
+        const p = state.players.find(x => x.id === id);
+        if (!p || p.isHuman) return;
+
+        const vpip = p.hud.hands > 0 ? Math.round((p.hud.vpip / p.hud.hands) * 100) : 0;
+        const pfr = p.hud.hands > 0 ? Math.round((p.hud.pfr / p.hud.hands) * 100) : 0;
+        const pnl = p.stack - p.totalBuyIn;
+        const pnlStr = pnl > 0 ? `+$${pnl}` : pnl < 0 ? `-$${Math.abs(pnl)}` : "$0";
+        $("pmTitle").textContent = `${p.name} — ${p.profile.style}`;
+        $("pmContent").innerHTML = `
+          <p style="margin:0 0 10px 0;">${p.profile.desc}</p>
+          <div class="stat-grid">
+            <div class="stat-box">
+              <div class="stat-label">VPIP / PFR</div>
+              <div class="stat-val">${vpip}% / ${pfr}%</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Lời / Lỗ hiện tại</div>
+              <div class="stat-val" style="color:${pnl >= 0 ? '#5ce09e' : '#ff858d'}">${pnlStr}</div>
+            </div>
+          </div>
+          <div style="font-size:12px; color:#9ba8a3;">Mẹo khắc chế: Quan sát VPIP/PFR sau nhiều ván để khai thác thói quen của ${p.name}.</div>
+        `;
+        $("playerModal").classList.add("open");
+      });
+
+      // Settings segmented controls
+      function bindSeg(containerId, onSelect) {
+        const el = $(containerId);
+        el.addEventListener("click", e => {
+          const btn = e.target.closest(".seg-btn");
+          if (!btn) return;
+          el.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          onSelect(btn.dataset.val);
+        });
+      }
+
+      bindSeg("segDifficulty", val => {
+        const lvl = parseInt(val, 10);
+        state.config.difficulty = lvl;
+        const diff = AI_DIFFICULTY[lvl] || AI_DIFFICULTY[3];
+        $("difficultyLabel").textContent = `Cấp ${lvl} • ${diff.name}`;
+        $("difficultyDesc").textContent = diff.desc;
+        renderAll();
+      });
+
+      bindSeg("segPlayers", val => {
+        state.config.playerCount = parseInt(val, 10);
+        initPlayers();
+        startNewHand();
+      });
+
+      bindSeg("segDeck", val => {
+        state.config.fourColor = val === "4";
+        renderAll();
+      });
+
+      bindSeg("segSpeed", val => {
+        state.config.aiDelay = parseInt(val, 10);
+      });
+
+      bindSeg("segAuto", val => {
+        state.config.autoNext = val === "1";
+      });
+
+      $("btnResetTable").addEventListener("click", () => {
+        $("settingsModal").classList.remove("open");
+        initPlayers();
+        startNewHand();
+      });
+
+      // Modal close handlers
+      document.querySelectorAll(".modal-close").forEach(btn => {
+        btn.addEventListener("click", () => {
+          $(btn.dataset.close).classList.remove("open");
+        });
+      });
+
+      document.querySelectorAll(".modal-backdrop").forEach(bg => {
+        bg.addEventListener("click", e => {
+          if (e.target === bg) bg.classList.remove("open");
+        });
+      });
+
+      /* ======================== BOOT ======================== */
+      initPlayers();
+      startNewHand();
+    })();
+  </script>
+</body>
+</html>
