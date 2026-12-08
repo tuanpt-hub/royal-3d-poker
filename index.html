@@ -1305,6 +1305,146 @@
       transform: scale(0.97);
     }
 
+    .btn-analyze-wide {
+      flex: 0.92;
+      height: 46px;
+      border-radius: 12px;
+      border: 1px solid rgba(66, 200, 134, 0.45);
+      background: linear-gradient(180deg, rgba(33, 110, 78, 0.92) 0%, rgba(20, 74, 52, 0.96) 100%);
+      color: #e9fff4;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn-analyze-wide:active {
+      transform: scale(0.97);
+    }
+
+    /* Post-Hand Analysis Modal */
+    .analysis-header-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 12px;
+    }
+
+    .grade-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      line-height: 1;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .grade-badge .g-letter { font-size: 20px; }
+    .grade-badge .g-score { font-size: 9.5px; margin-top: 2px; opacity: 0.9; }
+    .grade-S, .grade-A { background: linear-gradient(145deg, #2fb878, #19794c); color: #ffffff; }
+    .grade-B { background: linear-gradient(145deg, #d8a642, #9e711d); color: #161106; }
+    .grade-C, .grade-D { background: linear-gradient(145deg, #c94b55, #8a262f); color: #ffffff; }
+
+    .analysis-counts {
+      display: flex;
+      gap: 6px;
+      margin-top: 5px;
+      flex-wrap: wrap;
+    }
+
+    .ac-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .ac-good { background: rgba(47, 184, 120, 0.16); color: #6ae7aa; }
+    .ac-warn { background: rgba(224, 180, 83, 0.16); color: #f6d57a; }
+    .ac-bad  { background: rgba(224, 82, 92, 0.18); color: #ff8e96; }
+
+    .decision-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .decision-item {
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border-left: 3px solid #6b7280;
+    }
+
+    .decision-item.tier-good { border-left-color: #37b679; }
+    .decision-item.tier-warn { border-left-color: #e0b453; }
+    .decision-item.tier-mistake { border-left-color: #e0525c; }
+
+    .decision-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #f3efe6;
+      margin-bottom: 3px;
+    }
+
+    .decision-meta {
+      font-size: 11px;
+      color: #9ba8a3;
+      margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .decision-msg {
+      font-size: 12px;
+      line-height: 1.42;
+      color: #d9e2de;
+    }
+
+    .summary-section {
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      margin-bottom: 8px;
+    }
+
+    .summary-section-title {
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 5px;
+    }
+
+    .summary-ul {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12px;
+      line-height: 1.48;
+      color: #d7e0dc;
+    }
+
+    .summary-ul li {
+      margin-bottom: 3px;
+    }
+
     /* Hand Replay Modal Components */
     .replay-top-meta {
       display: flex;
@@ -1865,6 +2005,7 @@
 
       <div id="nextHandBar" class="next-hand-bar">
         <button id="btnNextHand" class="btn-primary-wide">Chia ván mới ▶</button>
+        <button id="btnAnalyzeHand" class="btn-analyze-wide">🧠 Phân tích</button>
         <button id="btnReplayHand" class="btn-secondary-wide">↺ Xem lại</button>
       </div>
     </footer>
@@ -1897,6 +2038,17 @@
         <div id="replayStepCounter" class="replay-step-counter">1 / 1</div>
         <button id="btnReplayNext" class="replay-nav-btn">Sau ▶</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Post-Hand Analysis Modal -->
+  <div id="analysisModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div id="analysisModalTitle" class="modal-title">🧠 Phân tích ván bài</div>
+        <button class="modal-close" data-close="analysisModal">✕</button>
+      </div>
+      <div id="analysisContent"></div>
     </div>
   </div>
 
@@ -2312,6 +2464,7 @@
         winnerIds: new Set(),
         winningHandSummary: "",
         handLog: [],
+        heroDecisions: [],
         replayIndex: 0,
         aiTimer: null,
         heroEquity: 0.5,
@@ -2583,6 +2736,7 @@
         state.winnerIds.clear();
         state.winningHandSummary = "";
         state.handLog = [];
+        state.heroDecisions = [];
         state.replayIndex = 0;
         state.actedThisRound.clear();
 
@@ -2731,6 +2885,37 @@
 
       function applyAction(player, type, raiseToAmount = 0) {
         const toCall = Math.max(0, state.currentBet - player.bet);
+
+        if (player.isHuman) {
+          const potBefore = state.pot;
+          const potOdds = toCall > 0 ? toCall / (potBefore + toCall) : 0;
+          const oppCount = Math.max(1, getActivePlayers().length - 1);
+          const equity = estimateEquity(player.cards, state.community, oppCount, 180);
+          const handLabel = evaluateBestHand([...player.cards, ...state.community]).label;
+          const draws = detectDraws(player.cards, state.community);
+          const texture = analyzeBoardTexture(state.community);
+          const posInfo = getHeroPositionInfo();
+          const actualAmount = type === "raise"
+            ? Math.min(player.bet + player.stack, Math.max(state.currentBet + state.minRaise, raiseToAmount))
+            : type === "call"
+              ? Math.min(player.stack, toCall)
+              : 0;
+          state.heroDecisions.push({
+            phase: state.phase,
+            action: type,
+            amount: actualAmount,
+            addedAmount: type === "raise" ? Math.max(0, actualAmount - player.bet) : actualAmount,
+            toCall,
+            potBefore,
+            potOdds,
+            equity,
+            handLabel,
+            draws,
+            texture,
+            position: posInfo.label,
+            isLatePos: posInfo.isLate
+          });
+        }
 
         if (type === "fold") {
           player.folded = true;
@@ -2982,6 +3167,10 @@
         disableHeroControls();
         elActionButtons.style.display = "none";
         elNextHandBar.classList.add("visible");
+        const summary = buildHandAnalysis();
+        $("btnAnalyzeHand").textContent = summary.items.length
+          ? `🧠 Phân tích • ${summary.grade}`
+          : "🧠 Phân tích";
         renderAll();
 
         if (state.config.autoNext) {
@@ -3667,6 +3856,216 @@
         $("replayModal").classList.add("open");
       }
 
+      /* ======================== POST-HAND ANALYSIS ENGINE ======================== */
+      function getHeroPositionInfo() {
+        const n = state.players.length;
+        const rel = (0 - state.dealerIdx + n) % n;
+        if (n === 2) {
+          return rel === 0 ? { label: "BTN/SB", isLate: true } : { label: "BB", isLate: false };
+        }
+        if (rel === 0) return { label: "BTN", isLate: true };
+        if (rel === 1) return { label: "SB", isLate: false };
+        if (rel === 2) return { label: "BB", isLate: false };
+        if (rel === n - 1) return { label: "CO", isLate: true };
+        if (rel === 3) return { label: "UTG", isLate: false };
+        return { label: "MP", isLate: false };
+      }
+
+      function evaluateHeroDecision(d) {
+        const eqPct = Math.round(d.equity * 100);
+        const poPct = Math.round(d.potOdds * 100);
+        const actionNames = { fold: "Bỏ bài (Fold)", check: "Xem bài (Check)", call: `Theo $${d.amount} (Call)`, raise: d.toCall === 0 ? `Cược $${d.amount} (Bet)` : `Tố $${d.amount} (Raise)` };
+        const actTitle = actionNames[d.action] || d.action;
+
+        let tier = "good"; // good | warn | mistake
+        let badge = "✅ Tốt";
+        let score = 100;
+        let msg = "";
+        let strengthPoint = null;
+        let improvePoint = null;
+
+        if (d.action === "fold") {
+          if (d.toCall === 0) {
+            tier = "mistake"; badge = "❌ Chưa tốt"; score = 20;
+            msg = "Bạn đã bỏ bài khi hoàn toàn có thể Xem bài (Check) miễn phí!";
+            improvePoint = "Không bao giờ Fold khi không cần bỏ thêm chip — luôn chọn Check để xem lá tiếp theo miễn phí.";
+          } else if (d.equity >= d.potOdds + 0.08) {
+            tier = "mistake"; badge = "❌ Chưa tốt"; score = 35;
+            msg = `Bỏ bài quá sớm (-EV): Tỉ lệ thắng ${eqPct}% cao hơn đáng kể so với Pot Odds ${poPct}%. Bạn nên Call để có lời dài hạn.`;
+            improvePoint = `So sánh Equity (${eqPct}%) với Pot Odds (${poPct}%) trước khi Fold để không bỏ lỡ các tình huống Call có lời.`;
+          } else if (d.draws.strongDraw && d.potOdds <= 0.30 && d.phase !== "RIVER") {
+            tier = "warn"; badge = "⚠️ Tối ưu thêm"; score = 68;
+            msg = `Bạn đang cầm bài đợi mạnh (Thùng/Sảnh) và Pot Odds chỉ ${poPct}%. Nhờ Implied Odds, theo mua lá tiếp theo thường có lợi nhuận.`;
+            improvePoint = "Khi có bài đợi Thùng hoặc Sảnh 2 đầu với giá Call rẻ (≤ 30% Pot Odds), hãy cân nhắc Call hoặc Semi-bluff.";
+          } else {
+            tier = "good"; badge = "✅ Tốt"; score = 100;
+            msg = `Bỏ bài kỷ luật! Cần thắng ít nhất ${poPct}% để Call hòa vốn nhưng bài chỉ có ${eqPct}% — giữ vững chip cho cơ hội tốt hơn.`;
+            strengthPoint = `Biết bỏ bài kỷ luật ở ${d.phase} khi Pot Odds (${poPct}%) không ủng hộ.`;
+          }
+        } else if (d.action === "check") {
+          if (d.equity >= 0.78 && d.phase === "RIVER") {
+            tier = "mistake"; badge = "❌ Chưa tốt"; score = 40;
+            msg = `Bỏ lỡ Value lớn ở River: Với "${d.handLabel}" (${eqPct}% thắng) ở vòng cuối, bạn nên Value Bet 50–75% Pot để thu thêm chip.`;
+            improvePoint = "Đừng quên Value Bet ở River khi cầm bài rất mạnh — đây là nguồn lợi nhuận chính trong Poker.";
+          } else if (d.equity >= 0.72 && d.texture.wetness >= 0.45 && d.phase !== "PREFLOP") {
+            tier = "warn"; badge = "⚠️ Tối ưu thêm"; score = 70;
+            msg = `Mặt bài khá ướt (dễ ra Thùng/Sảnh) mà bạn cầm "${d.handLabel}" (${eqPct}%). Nên Bet khoảng 60–75% Pot để bảo vệ bài và lấy Value.`;
+            improvePoint = "Trên mặt bài ướt (nhiều lá đồng chất/liền nhau), hạn chế slow-play và hãy cược lớn hơn để bảo vệ bài mạnh.";
+          } else if (d.equity >= 0.42) {
+            tier = "good"; badge = "✅ Tốt"; score = 95;
+            msg = `Kiểm soát Pot (Pot Control) hợp lý với "${d.handLabel}" (${eqPct}%), tránh làm Pot phình to với bài trung bình.`;
+            strengthPoint = `Kiểm soát kích thước Pot hợp lý ở ${d.phase}.`;
+          } else {
+            tier = "good"; badge = "✅ Tốt"; score = 100;
+            msg = `Xem bài miễn phí là lựa chọn chuẩn xác khi tỉ lệ thắng chỉ ${eqPct}%.`;
+            strengthPoint = "Không mạo hiểm chip vô ích khi bài yếu và được xem miễn phí.";
+          }
+        } else if (d.action === "call") {
+          if (d.equity >= 0.74 && d.phase !== "RIVER") {
+            tier = "warn"; badge = "⚠️ Tối ưu thêm"; score = 72;
+            msg = `Call hơi thụ động với "${d.handLabel}" (${eqPct}%). Bạn có thể Raise để xây Pot lớn hơn và ép đối thủ trả giá cho bài đợi.`;
+            improvePoint = "Khi cầm bài rất mạnh ở Pre-flop/Flop/Turn, hãy chủ động Raise lấy Value thay vì chỉ Call thụ động.";
+          } else if (d.equity >= d.potOdds - 0.02) {
+            tier = "good"; badge = "✅ Tốt"; score = 100;
+            msg = `Call chuẩn toán học (+EV): Tỉ lệ thắng ${eqPct}% vượt/đạt ngưỡng Pot Odds ${poPct}%.`;
+            strengthPoint = `Call có lời (+EV) ở ${d.phase} dựa trên Pot Odds (${eqPct}% vs ${poPct}%).`;
+          } else if (d.draws.strongDraw && d.phase !== "RIVER" && d.potOdds <= 0.35) {
+            tier = "good"; badge = "✅ Tốt"; score = 92;
+            msg = `Theo bài đợi hợp lý: Tuy equity hiện tại ${eqPct}% nhưng bạn có bài đợi Thùng/Sảnh với tiềm năng thắng lớn (Implied Odds).`;
+            strengthPoint = "Biết tận dụng Implied Odds khi theo bài đợi mạnh.";
+          } else {
+            tier = "mistake"; badge = "❌ Chưa tốt"; score = 30;
+            msg = `Call bị lỗ (-EV): Cần thắng tối thiểu ${poPct}% để theo $${d.amount} hòa vốn, nhưng tỉ lệ thắng thực tế chỉ ${eqPct}% (${d.handLabel}).`;
+            improvePoint = `Tránh Call theo cảm tính khi Equity (${eqPct}%) thấp hơn Pot Odds (${poPct}%) mà không có bài đợi mạnh.`;
+          }
+        } else if (d.action === "raise") {
+          const potRef = Math.max(state.config.bb, d.potBefore);
+          const sizingRatio = d.addedAmount / potRef;
+          if (d.equity >= 0.58) {
+            if (sizingRatio > 1.6 && d.equity < 0.80 && d.phase !== "PREFLOP") {
+              tier = "warn"; badge = "⚠️ Tối ưu thêm"; score = 72;
+              msg = `Cỡ cược hơi lớn (~${Math.round(sizingRatio * 100)}% Pot): Bài mạnh (${eqPct}%) nhưng cược quá to dễ khiến bài yếu hơn bỏ hết. Nên dùng cỡ 50–75% Pot.`;
+              improvePoint = "Tinh chỉnh cỡ cược (Bet Sizing) khoảng 50–75% Pot với bài mạnh để giữ các tay bài yếu hơn tiếp tục Call.";
+            } else {
+              tier = "good"; badge = "✅ Tốt"; score = 100;
+              msg = `Value Bet/Raise sắc bén! Với "${d.handLabel}" (${eqPct}%), bạn chủ động xây Pot và gây áp lực đúng thời điểm.`;
+              strengthPoint = `Chủ động Value Bet/Raise rất tốt ở ${d.phase} với "${d.handLabel}".`;
+            }
+          } else if (d.draws.strongDraw && d.phase !== "RIVER") {
+            tier = "good"; badge = "✅ Tốt"; score = 96;
+            msg = `Semi-bluff xuất sắc! Bạn vừa tạo áp lực ép đối thủ bỏ bài (Fold Equity), vừa có cửa ra Thùng/Sảnh nếu bị theo.`;
+            strengthPoint = `Biết dùng Semi-bluff chủ động ở ${d.phase} khi cầm bài đợi mạnh.`;
+          } else if (d.phase === "PREFLOP" && d.isLatePos && d.equity >= 0.42) {
+            tier = "good"; badge = "✅ Tốt"; score = 95;
+            msg = `Tận dụng tốt lợi thế vị trí cuối bàn (${d.position}) để mở Pot / cướp Blind chủ động.`;
+            strengthPoint = `Khai thác tốt vị trí cuối bàn (${d.position}) ở Pre-flop.`;
+          } else if (d.equity < 0.32 && !d.draws.strongDraw) {
+            tier = "mistake"; badge = "❌ Chưa tốt"; score = 32;
+            msg = `Bluff/Tố rủi ro cao: Bài chỉ có ${eqPct}% thắng và không có bài đợi hỗ trợ. Nếu bị Call sẽ mất nhiều chip.`;
+            improvePoint = "Hạn chế Bluff tay trắng khi không có bài đợi — hãy ưu tiên Semi-bluff khi có bài đợi Thùng/Sảnh.";
+          } else {
+            tier = "warn"; badge = "⚠️ Tối ưu thêm"; score = 68;
+            msg = `Tố hơi mỏng với "${d.handLabel}" (${eqPct}%). Trong tình huống này Check/Call để kiểm soát Pot thường an toàn hơn.`;
+            improvePoint = "Phân biệt rõ bài cần Value Bet và bài trung bình chỉ nên Check/Call để giữ Pot nhỏ.";
+          }
+        }
+
+        return { ...d, actTitle, eqPct, poPct, tier, badge, score, msg, strengthPoint, improvePoint };
+      }
+
+      function buildHandAnalysis() {
+        const items = state.heroDecisions.map(evaluateHeroDecision);
+        if (!items.length) {
+          return { items: [], score: 100, grade: "—", good: 0, warn: 0, mistake: 0, strengths: [], improves: [] };
+        }
+        const avg = Math.round(items.reduce((acc, x) => acc + x.score, 0) / items.length);
+        const grade = avg >= 95 ? "S" : avg >= 85 ? "A" : avg >= 70 ? "B" : avg >= 50 ? "C" : "D";
+        const good = items.filter(x => x.tier === "good").length;
+        const warn = items.filter(x => x.tier === "warn").length;
+        const mistake = items.filter(x => x.tier === "mistake").length;
+
+        const strengths = [...new Set(items.map(x => x.strengthPoint).filter(Boolean))];
+        const improves = [...new Set(items.map(x => x.improvePoint).filter(Boolean))];
+
+        if (!strengths.length) {
+          strengths.push("Bạn đã hoàn thành trọn vẹn ván bài để có dữ liệu rút kinh nghiệm.");
+        }
+        if (!improves.length) {
+          improves.push("Các quyết định trong ván này đều rất chuẩn xác! Hãy thử tăng độ khó AI trong Cài đặt (⚙️) để nâng cao thử thách.");
+        }
+
+        return { items, score: avg, grade, good, warn, mistake, strengths, improves };
+      }
+
+      function openAnalysisModal() {
+        clearTimeout(state.aiTimer); // Pause auto-next while reviewing
+        const res = buildHandAnalysis();
+        $("analysisModalTitle").textContent = `🧠 Phân tích ván #${state.handNumber}`;
+
+        if (!res.items.length) {
+          $("analysisContent").innerHTML = `
+            <div style="font-size:13px; color:#c8d3ce; line-height:1.5; padding:8px 0;">
+              Bạn chưa thực hiện hành động nào ở ván này (ví dụ: tất cả đối thủ đã bỏ bài hoặc All-In từ trước). Hãy chơi tiếp ván mới để AI Coach phân tích từng quyết định của bạn!
+            </div>
+          `;
+          $("analysisModal").classList.add("open");
+          return;
+        }
+
+        const hero = state.players[0];
+        const heroWon = state.winnerIds.has("hero");
+        const resultLabel = heroWon ? "Thắng ván này" : hero.folded ? "Đã bỏ bài" : "Thua ở Showdown";
+
+        const decisionsHtml = res.items.map(it => `
+          <div class="decision-item tier-${it.tier}">
+            <div class="decision-top">
+              <span>${it.phase} • ${it.actTitle}</span>
+              <span>${it.badge}</span>
+            </div>
+            <div class="decision-meta">
+              Vị trí: ${it.position} • Bài: ${it.handLabel} • Tỉ lệ thắng: ${it.eqPct}%${it.toCall > 0 ? ` • Pot Odds: ${it.poPct}%` : ""}
+            </div>
+            <div class="decision-msg">${it.msg}</div>
+          </div>
+        `).join("");
+
+        const strengthsHtml = res.strengths.map(s => `<li>${s}</li>`).join("");
+        const improvesHtml = res.improves.map(s => `<li>${s}</li>`).join("");
+
+        $("analysisContent").innerHTML = `
+          <div class="analysis-header-card">
+            <div class="grade-badge grade-${res.grade}">
+              <span class="g-letter">${res.grade}</span>
+              <span class="g-score">${res.score}/100</span>
+            </div>
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:13.5px; font-weight:800; color:#f4efe3;">${resultLabel}</div>
+              <div style="font-size:11.5px; color:#9ba8a3; margin-top:2px;">Tổng hợp ${res.items.length} quyết định của bạn</div>
+              <div class="analysis-counts">
+                <span class="ac-pill ac-good">✅ ${res.good} Tốt</span>
+                <span class="ac-pill ac-warn">⚠️ ${res.warn} Tối ưu</span>
+                <span class="ac-pill ac-bad">❌ ${res.mistake} Chưa tốt</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="font-size:12px; font-weight:800; color:#f4d68c; margin-bottom:6px;">Chi tiết từng Action</div>
+          <div class="decision-list">${decisionsHtml}</div>
+
+          <div class="summary-section">
+            <div class="summary-section-title" style="color:#6ae7aa;">✅ Điểm bạn đang làm tốt</div>
+            <ul class="summary-ul">${strengthsHtml}</ul>
+          </div>
+
+          <div class="summary-section" style="margin-bottom:0;">
+            <div class="summary-section-title" style="color:#f6d57a;">🎯 Cần cải thiện để chơi tốt hơn</div>
+            <ul class="summary-ul">${improvesHtml}</ul>
+          </div>
+        `;
+
+        $("analysisModal").classList.add("open");
+      }
+
       /* ======================== EVENT LISTENERS ======================== */
       btnFold.addEventListener("click", () => {
         const hero = state.players[0];
@@ -3719,6 +4118,7 @@
       });
 
       $("btnNextHand").addEventListener("click", () => startNewHand());
+      $("btnAnalyzeHand").addEventListener("click", () => openAnalysisModal());
       $("btnReplayHand").addEventListener("click", () => openReplayModal());
       $("btnReplayPrev").addEventListener("click", () => {
         if (state.replayIndex > 0) {
