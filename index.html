@@ -539,6 +539,31 @@
       transform: rotateY(180deg);
     }
 
+    .card-3d.face-down .card-front {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.12s ease, visibility 0.12s ease;
+    }
+
+    .card-3d:not(.face-down) .card-front {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.18s ease 0.14s, visibility 0.18s ease 0.14s;
+    }
+
+    .card-3d.face-down .card-back {
+      opacity: 1;
+      visibility: visible;
+      z-index: 2;
+    }
+
+    .card-3d:not(.face-down) .card-back {
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.14s ease 0.12s, visibility 0.14s ease 0.12s;
+    }
+
     .card-3d.winning-card {
       transform: translateY(-7px) translateZ(14px) scale(1.06);
     }
@@ -2525,6 +2550,7 @@
         const el = document.createElement("div");
         el.className = `card-3d ${extraClass}`.trim();
         el.dataset.cardKey = card.rank + card.suit;
+        if (faceDown) el.classList.add("face-down");
         if (animateDeal) el.classList.add("deal-enter");
 
         el.innerHTML = `
@@ -2542,11 +2568,8 @@
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
               el.classList.remove("deal-enter");
-              if (faceDown) el.classList.add("face-down");
             });
           });
-        } else if (faceDown) {
-          el.classList.add("face-down");
         }
         return el;
       }
