@@ -3537,8 +3537,84 @@
         return cards.map(c => `${RANK_STR[c.rank]}${SUIT_SYMBOL[c.suit]}`).join(" ");
       }
 
+      function escapeHtml(str) {
+        return String(str || "").replace(/[<>&"]/g, ch => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[ch]));
+      }
+
+      function isApiReady() {
+        return !!(state.api.enabled && state.api.apiKey && state.api.apiKey.trim());
+      }
+
+      async function callLlmJson(prompt, opts = {}) {
+        if (!isApiReady()) return null;
+        const api = state.api;
+        const key = api.apiKey.trim();
+        const model = (api.model || (api.provider === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini")).trim();
+        if (!model) return null;
+
+        const maxTokens = opts.maxTokens || 320;
+        const timeoutMs = opts.timeoutMs || 9000;
+        const systemPrompt = opts.systemPrompt || "You are an expert Texas Hold'em poker coach. Reply with strictly valid JSON only.";
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+        try {
+          let rawText = "";
+          if (api.provider === "gemini") {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+            const resp = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              signal: controller.signal,
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                  temperature: 0.6,
+                  maxOutputTokens: maxTokens,
+                  responseMimeType: "application/json"
+                }
+              })
+            });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          } else {
+            const base = (api.baseUrl || "https://api.openai.com/v1").trim().replace(/\/+$/, "");
+            const resp = await fetch(`${base}/chat/completions`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${key}`
+              },
+              signal: controller.signal,
+              body: JSON.stringify({
+                model,
+                temperature: 0.6,
+                max_tokens: maxTokens,
+                messages: [
+                  { role: "system", content: systemPrompt },
+                  { role: "user", content: prompt }
+                ]
+              })
+            });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            rawText = data?.choices?.[0]?.message?.content || "";
+          }
+
+          const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+          if (!jsonMatch) return null;
+          return JSON.parse(jsonMatch[0]);
+        } catch (_) {
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
       function shouldUseApiForTurn(ai, strength, toCall) {
-        if (!state.api.enabled || !state.api.apiKey || !state.api.apiKey.trim()) return false;
+        if (!isApiReady()) return false;
         if (state.api.routing === "all") return true;
         // Smart Routing: always use API on Flop/Turn/River, or on interesting Pre-flop spots
         if (state.phase !== "PREFLOP") return true;
@@ -3909,7 +3985,7 @@
         }
       }
 
-      function showCoachAdvice() {
+      async function showCoachAdvice() {
         const hero = state.players[0];
         if (!hero || hero.folded || state.phase === "SHOWDOWN") {
           elCoachRec.textContent = "💡 AI Coach";
@@ -3957,9 +4033,54 @@
           }
         }
 
+        // Show local advice immediately (zero wait)
         elCoachRec.textContent = rec;
-        elCoachBody.textContent = reason;
+        elCoachBody.textContent = isApiReady()
+          ? `${reason}\n\n⏳ Đang hỏi ý kiến chuyên sâu từ AI API...`
+          : reason;
         elCoachPopover.classList.add("open");
+
+        if (!isApiReady()) return;
+
+        const snapHand = state.handNumber;
+        const snapPhase = state.phase;
+        const snapPot = state.pot;
+        const posInfo = getHeroPositionInfo();
+        const texture = analyzeBoardTexture(state.community);
+        const draws = detectDraws(hero.cards, state.community);
+        const activeOpps = getActivePlayers()
+          .filter(p => !p.isHuman)
+          .map(p => `${p.name} (${p.profile.style}, stack $${p.stack})`)
+          .join("; ");
+        const recentLog = state.handLog.slice(-6).map(e => `[${e.phase}] ${e.actorName}: ${e.actionText}`).join(" | ");
+
+        const prompt = [
+          `Bạn là HLV Poker Texas Hold'em chuyên nghiệp đang tư vấn trực tiếp cho Hero.`,
+          `Tình huống hiện tại:`,
+          `- Vòng: ${state.phase} | Vị trí Hero: ${posInfo.label}`,
+          `- Bài tẩy Hero: ${formatCardsShort(hero.cards)} (${evalRes.label})`,
+          `- Bài chung: ${state.community.length ? formatCardsShort(state.community) : "Chưa chia"}`,
+          `- Stack Hero: $${hero.stack} | Pot: $${state.pot} | Cần theo (toCall): $${toCall}`,
+          `- Toán học: Equity ~${eq}%, Pot Odds ${potOdds}%, Độ ướt mặt bài ${Math.round(texture.wetness * 100)}%, Bài đợi mạnh: ${draws.strongDraw ? "Có" : "Không"}`,
+          `- Đối thủ còn trong ván: ${activeOpps}`,
+          recentLog ? `- Diễn biến gần nhất: ${recentLog}` : "",
+          `Hãy đưa ra khuyến nghị tối ưu (Fold/Check/Call/Bet/Raise kèm cỡ cược nếu nên cược) và giải thích súc tích bằng tiếng Việt.`,
+          `Trả về DUY NHẤT JSON hợp lệ: {"recommendation":"Tiêu đề ngắn gọn (vd: 🚀 Khuyên: Raise lên $80)","explanation":"Giải thích chiến thuật 2-3 câu ngắn gọn, thực tế"}`
+        ].filter(Boolean).join("\n");
+
+        const llmRes = await callLlmJson(prompt, { maxTokens: 260, timeoutMs: 9000 });
+        if (state.handNumber !== snapHand || state.phase !== snapPhase || state.pot !== snapPot || !elCoachPopover.classList.contains("open")) {
+          return;
+        }
+
+        if (llmRes && llmRes.recommendation && llmRes.explanation) {
+          elCoachRec.textContent = `🤖 ${llmRes.recommendation}`;
+          elCoachBody.textContent = llmRes.explanation;
+        } else {
+          // Seamless fallback to local coach if API failed
+          elCoachRec.textContent = rec;
+          elCoachBody.textContent = reason;
+        }
       }
 
       /* ======================== UI CONTROLS ======================== */
@@ -4400,7 +4521,29 @@
         return { items, score: avg, grade, good, warn, mistake, strengths, improves };
       }
 
-      function openAnalysisModal() {
+      let cachedAiHandAnalysis = { handNumber: -1, data: null };
+
+      function renderAiAnalysisBox(aiData) {
+        const goodItems = Array.isArray(aiData.good) && aiData.good.length
+          ? `<div style="margin-top:6px;"><strong style="color:#6ae7aa;">✅ Làm tốt:</strong><ul class="summary-ul" style="margin-top:2px;">${aiData.good.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>`
+          : "";
+        const impItems = Array.isArray(aiData.improve) && aiData.improve.length
+          ? `<div style="margin-top:6px;"><strong style="color:#f6d57a;">🎯 Cải thiện:</strong><ul class="summary-ul" style="margin-top:2px;">${aiData.improve.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>`
+          : "";
+        const tipHtml = aiData.keyTip
+          ? `<div style="margin-top:7px; padding:6px 8px; border-radius:8px; background:rgba(244,206,106,0.1); border:1px solid rgba(244,206,106,0.28); font-size:11.5px; color:#f8de96;">💡 <strong>Bài học cốt lõi:</strong> ${escapeHtml(aiData.keyTip)}</div>`
+          : "";
+
+        return `
+          <div class="summary-section-title" style="color:#7ee3b0;">🤖 Nhận xét chuyên sâu từ AI Coach</div>
+          <div style="font-size:12px; line-height:1.45; color:#dce6e1;">${escapeHtml(aiData.overview || "")}</div>
+          ${goodItems}
+          ${impItems}
+          ${tipHtml}
+        `;
+      }
+
+      async function openAnalysisModal() {
         clearTimeout(state.aiTimer); // Pause auto-next while reviewing
         const res = buildHandAnalysis();
         $("analysisModalTitle").textContent = `🧠 Phân tích ván #${state.handNumber}`;
@@ -4435,6 +4578,16 @@
         const strengthsHtml = res.strengths.map(s => `<li>${s}</li>`).join("");
         const improvesHtml = res.improves.map(s => `<li>${s}</li>`).join("");
 
+        const hasCachedAi = cachedAiHandAnalysis.handNumber === state.handNumber && cachedAiHandAnalysis.data;
+        const aiSectionHtml = isApiReady()
+          ? `<div id="aiDeepAnalysisBox" class="summary-section" style="border-color:rgba(55,182,121,0.4); background:rgba(55,182,121,0.08);">
+              ${hasCachedAi
+                ? renderAiAnalysisBox(cachedAiHandAnalysis.data)
+                : `<div class="summary-section-title" style="color:#7ee3b0;">🤖 AI Coach đang phân tích ván bài...</div>
+                   <div style="font-size:12px; color:#b7cbc2;">⏳ Đang gửi toàn bộ diễn biến ván #${state.handNumber} lên AI API (bên dưới là phân tích toán học cục bộ).</div>`}
+            </div>`
+          : "";
+
         $("analysisContent").innerHTML = `
           <div class="analysis-header-card">
             <div class="grade-badge grade-${res.grade}">
@@ -4452,21 +4605,58 @@
             </div>
           </div>
 
+          ${aiSectionHtml}
+
           <div style="font-size:12px; font-weight:800; color:#f4d68c; margin-bottom:6px;">Chi tiết từng Action</div>
           <div class="decision-list">${decisionsHtml}</div>
 
           <div class="summary-section">
-            <div class="summary-section-title" style="color:#6ae7aa;">✅ Điểm bạn đang làm tốt</div>
+            <div class="summary-section-title" style="color:#6ae7aa;">✅ Điểm bạn đang làm tốt (Cục bộ)</div>
             <ul class="summary-ul">${strengthsHtml}</ul>
           </div>
 
           <div class="summary-section" style="margin-bottom:0;">
-            <div class="summary-section-title" style="color:#f6d57a;">🎯 Cần cải thiện để chơi tốt hơn</div>
+            <div class="summary-section-title" style="color:#f6d57a;">🎯 Cần cải thiện (Cục bộ)</div>
             <ul class="summary-ul">${improvesHtml}</ul>
           </div>
         `;
 
         $("analysisModal").classList.add("open");
+
+        if (!isApiReady() || hasCachedAi) return;
+
+        const snapHand = state.handNumber;
+        const timeline = state.handLog.map(e => `[${e.phase}] ${e.actorName}: ${e.actionText}`).join(" -> ");
+        const heroMoves = res.items.map(it =>
+          `[${it.phase}|${it.position}] ${it.actTitle} (Bài: ${it.handLabel}, Equity: ${it.eqPct}%, PotOdds: ${it.poPct}%)`
+        ).join("; ");
+
+        const prompt = [
+          `Bạn là HLV Poker Texas Hold'em chuyên nghiệp. Hãy phân tích ván bài vừa kết thúc của Hero bằng tiếng Việt súc tích, dễ hiểu.`,
+          `- Bài tẩy của Hero: ${formatCardsShort(hero.cards)}`,
+          `- Bài chung: ${state.community.length ? formatCardsShort(state.community) : "Chưa chia"}`,
+          `- Kết quả ván: ${state.winningHandSummary || resultLabel} (Hero: ${resultLabel})`,
+          `- Các quyết định của Hero: ${heroMoves}`,
+          `- Toàn bộ diễn biến: ${timeline}`,
+          `Hãy nhận xét trung thực: Hero đánh tốt ở đâu, chưa tốt ở đâu và 1 bài học cốt lõi để cải thiện.`,
+          `Trả về DUY NHẤT JSON hợp lệ: {"overview":"Nhận xét tổng quan 1-2 câu","good":["điểm tốt 1"],"improve":["điểm cần cải thiện 1"],"keyTip":"1 bài học ngắn gọn áp dụng ngay"}`
+        ].join("\n");
+
+        const aiData = await callLlmJson(prompt, { maxTokens: 420, timeoutMs: 11000 });
+        if (state.handNumber !== snapHand) return;
+
+        const box = $("aiDeepAnalysisBox");
+        if (!box) return;
+
+        if (aiData && (aiData.overview || aiData.keyTip)) {
+          cachedAiHandAnalysis = { handNumber: snapHand, data: aiData };
+          box.innerHTML = renderAiAnalysisBox(aiData);
+        } else {
+          // Seamless fallback: hide loading box with quiet notice
+          box.style.borderColor = "rgba(255,255,255,0.1)";
+          box.style.background = "rgba(255,255,255,0.03)";
+          box.innerHTML = `<div style="font-size:11.5px; color:#9ba8a3;">ℹ️ Không kết nối được AI API — đang hiển thị phân tích chi tiết từ thuật toán cục bộ bên dưới.</div>`;
+        }
       }
 
       /* ======================== EVENT LISTENERS ======================== */
