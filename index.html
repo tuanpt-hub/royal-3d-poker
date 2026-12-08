@@ -1034,6 +1034,58 @@
     .act-allin { background: #a8242e; color: #ffe5e7; }
     .act-win { background: #238c55; color: #ffffff; }
 
+    /* AI Post-Hand Table Banter Speech Bubble */
+    .chat-bubble {
+      position: absolute;
+      max-width: 158px;
+      min-width: 96px;
+      padding: 5px 9px;
+      border-radius: 11px;
+      background: rgba(14, 20, 26, 0.96);
+      border: 1px solid rgba(244, 206, 106, 0.45);
+      color: #f4f1ea;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.3;
+      text-align: left;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.72);
+      z-index: 30;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.82) translateY(4px);
+      transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: normal;
+    }
+
+    .chat-bubble.visible {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+
+    .chat-bubble.tone-praise {
+      border-color: rgba(66, 200, 134, 0.58);
+      color: #d9ffec;
+    }
+
+    .chat-bubble.tone-roast {
+      border-color: rgba(235, 114, 98, 0.58);
+      color: #ffe3df;
+    }
+
+    .chat-bubble.tone-salty {
+      border-color: rgba(244, 198, 92, 0.62);
+      color: #fff2cc;
+    }
+
+    /* Smart inward placement per seat so bubbles never clip on mobile */
+    .seat-pos-1 .chat-bubble { bottom: calc(100% + 6px); left: 0; }
+    .seat-pos-2 .chat-bubble { top: calc(100% + 8px); left: 0; }
+    .seat-pos-3 .chat-bubble { top: calc(100% + 12px); left: 50%; transform: translateX(-50%) scale(0.85); text-align: center; }
+    .seat-pos-3 .chat-bubble.visible { transform: translateX(-50%) scale(1); }
+    .seat-pos-4 .chat-bubble { top: calc(100% + 8px); right: 0; }
+    .seat-pos-5 .chat-bubble { bottom: calc(100% + 6px); right: 0; }
+    .seat.has-chat { z-index: 25; opacity: 1 !important; filter: none !important; }
+
     /* Bet Chips placed in front of each player */
     .seat-bet {
       position: absolute;
@@ -2749,6 +2801,7 @@
 
           seatEl.innerHTML = `
             <div class="turn-spotlight"></div>
+            <div class="chat-bubble"></div>
             <div class="seat-bet"><span class="mini-chip chip-gold" style="width:10px;height:10px;border-width:1.5px;"></span><span class="bet-val">$0</span></div>
             <div class="seat-cards"></div>
             <div class="seat-plate">
@@ -2767,6 +2820,7 @@
           elSeatsLayer.appendChild(seatEl);
           seatDomMap.set(p.id, {
             root: seatEl,
+            chatBubble: seatEl.querySelector(".chat-bubble"),
             betWrap: seatEl.querySelector(".seat-bet"),
             betVal: seatEl.querySelector(".bet-val"),
             cardsWrap: seatEl.querySelector(".seat-cards"),
@@ -2889,6 +2943,7 @@
         elNextHandBar.classList.remove("visible");
         elActionButtons.style.display = "grid";
         elRaisePanel.classList.remove("open");
+        clearAllChatBubbles();
 
         let heroRebought = false;
         for (const p of state.players) {
@@ -3367,11 +3422,167 @@
           : "🧠 Phân tích";
         saveSession();
         renderAll();
+        triggerPostHandBanter(summary);
 
         if (state.config.autoNext) {
           state.aiTimer = setTimeout(() => {
             if (state.phase === "SHOWDOWN") startNewHand();
-          }, 2900);
+          }, 3400);
+        }
+      }
+
+      /* ======================== POST-HAND AI TABLE BANTER ======================== */
+      function clearAllChatBubbles() {
+        seatDomMap.forEach(ref => {
+          if (ref.chatBubble) {
+            ref.chatBubble.className = "chat-bubble";
+            ref.chatBubble.textContent = "";
+          }
+          ref.root.classList.remove("has-chat");
+        });
+      }
+
+      function showSeatChat(playerId, text, tone = "salty") {
+        const ref = seatDomMap.get(playerId);
+        if (!ref || !ref.chatBubble || !text) return;
+        ref.chatBubble.textContent = text;
+        ref.chatBubble.className = `chat-bubble visible tone-${tone}`;
+        ref.root.classList.add("has-chat");
+      }
+
+      function pickLocalBanter(ai, ctx) {
+        const { heroWon, heroFolded, heroMistake, heroGrade, foldWin, bigPot } = ctx;
+        const aiWon = state.winnerIds.has(ai.id);
+        const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+        // 1. Hero won by making everyone fold (bluff / pressure)
+        if (heroWon && foldWin) {
+          const lines = [
+            { t: "Lại dọa ma nữa chứ gì? Ván sau tao bắt bài!", tone: "salty" },
+            { t: "Cược to vãi chưởng, bố ai dám theo!", tone: "salty" },
+            { t: "Chắc cầm bài rác mà làm màu đúng không 😏", tone: "roast" },
+            { t: "Cướp Pot gọn đấy, nhưng đừng tưởng ăn hoài được!", tone: "salty" },
+            { t: "Gây áp lực khét thật, chịu thua ván này.", tone: "praise" }
+          ];
+          return pick(lines);
+        }
+
+        // 2. Hero won at Showdown
+        if (heroWon) {
+          if (heroGrade === "S" || heroGrade === "A") {
+            const lines = [
+              { t: "Đánh khét vãi! Đọc bài chuẩn không cần chỉnh 👏", tone: "praise" },
+              { t: "Quả Value Bet vừa rồi quá đẳng cấp!", tone: "praise" },
+              { t: "Cay thật sự, nhưng phải công nhận ông đánh hay!", tone: "praise" },
+              { t: "Ảo ma thật, chia bài kiểu gì toàn về tay ông vậy?!", tone: "salty" },
+              { t: "Hên vãi chưởng! Ván sau tao lột lại cả gốc lẫn lãi!", tone: "salty" }
+            ];
+            return pick(lines);
+          }
+          if (heroMistake) {
+            const lines = [
+              { t: "Đánh ẩu vãi mà vẫn ăn, đúng là trời độ 😂", tone: "roast" },
+              { t: "Call kiểu tự hủy thế mà cũng hên ăn được, quỳ!", tone: "salty" },
+              { t: "Đỏ thôi đen quên đi, đánh thế ván sau bay màu!", tone: "roast" }
+            ];
+            return pick(lines);
+          }
+          const lines = [
+            { t: bigPot ? "Mất mớ chip cay vãi chưởng! 😤" : "Ăn được ván này thôi, đừng vội mừng!", tone: "salty" },
+            { t: "Đánh cũng ra gì đấy, nhưng cẩn thận ván sau!", tone: "praise" },
+            { t: "Ôi dồi ôi, bài ông đẹp hơn thật, chịu!", tone: "salty" }
+          ];
+          return pick(lines);
+        }
+
+        // 3. Hero lost at Showdown (went to showdown and lost)
+        if (!heroFolded) {
+          if (aiWon) {
+            const lines = [
+              { t: "Cảm ơn vì mớ chip miễn phí nhé bạn hiền 😏", tone: "roast" },
+              { t: "Tưởng ăn được tao à? Còn non và xanh lắm!", tone: "roast" },
+              { t: heroMistake ? "Call kiểu gì mà tự hủy thế ông ơi? 😂" : "Rất tiếc, bài tôi to hơn một bậc!", tone: "roast" },
+              { t: "Đưa tiền đây nhanh gọn, khỏi phải nghĩ nhiều!", tone: "roast" }
+            ];
+            return pick(lines);
+          }
+          const lines = [
+            { t: heroMistake ? "Quả vừa rồi đánh hơi ngáo đấy ông bạn 😂" : "Xui thôi, ván vừa rồi bài kia quá khủng!", tone: heroMistake ? "roast" : "salty" },
+            { t: "Tưởng lật kèo được ai ngờ sập hầm luôn!", tone: "roast" }
+          ];
+          return pick(lines);
+        }
+
+        // 4. Hero folded
+        if (heroMistake) {
+          const lines = [
+            { t: "Bỏ bài phí vãi, giá rẻ thế mà cũng sợ à? 😏", tone: "roast" },
+            { t: "Chưa gì đã chạy mất dép rồi, yếu bóng vía thế!", tone: "roast" }
+          ];
+          return pick(lines);
+        }
+        const lines = [
+          { t: "Khôn đấy, theo ván này là xác định bay màu!", tone: "praise" },
+          { t: "Ngồi thở thôi à ông? Vào Pot chiến đi chứ 😏", tone: "roast" },
+          { t: "Bỏ bài sớm thế, sợ bị lột chip à?", tone: "roast" },
+          { t: "Fold kỷ luật đấy, không dễ dụ ông này đâu!", tone: "praise" }
+        ];
+        return pick(lines);
+      }
+
+      async function triggerPostHandBanter(summary) {
+        const aiPlayers = state.players.filter(p => !p.isHuman);
+        if (!aiPlayers.length) return;
+
+        const hero = state.players[0];
+        const heroWon = state.winnerIds.has("hero");
+        const foldWin = getActivePlayers().length === 1;
+        const ctx = {
+          heroWon,
+          heroFolded: hero.folded,
+          heroMistake: summary.mistake > 0,
+          heroGrade: summary.grade,
+          foldWin,
+          bigPot: state.pot >= state.config.bb * 10
+        };
+
+        // Pick 1-2 AI speakers (prioritize AI winner or showdown contender)
+        const pool = [...aiPlayers].sort((a, b) => {
+          const scoreA = (state.winnerIds.has(a.id) ? 3 : 0) + (!a.folded ? 2 : 0) + Math.random() * 2.5;
+          const scoreB = (state.winnerIds.has(b.id) ? 3 : 0) + (!b.folded ? 2 : 0) + Math.random() * 2.5;
+          return scoreB - scoreA;
+        });
+        const count = aiPlayers.length >= 3 && Math.random() < 0.55 ? 2 : 1;
+        const speakers = pool.slice(0, count);
+
+        // Show instant local banter with subtle stagger
+        const snapHand = state.handNumber;
+        speakers.forEach((ai, i) => {
+          const b = pickLocalBanter(ai, ctx);
+          setTimeout(() => {
+            if (state.handNumber === snapHand && state.phase === "SHOWDOWN") {
+              showSeatChat(ai.id, b.t, b.tone);
+            }
+          }, 260 + i * 360);
+        });
+
+        // If external AI API is enabled, optionally enrich the first speaker with a custom witty remark
+        if (isApiReady() && speakers.length) {
+          const mainAi = speakers[0];
+          const heroActions = state.heroDecisions.map(d => `${d.phase}:${d.action}`).join(", ") || "không hành động";
+          const prompt = [
+            `Bạn là ${mainAi.name} (${mainAi.profile.style}) vừa chơi xong 1 ván Poker với Hero.`,
+            `Kết quả: ${state.winningHandSummary || (heroWon ? "Hero thắng" : "Hero thua")}. Pot: $${state.pot}.`,
+            `Action của Hero: ${heroActions}. Đánh giá lối chơi Hero: hạng ${summary.grade} (${summary.mistake} lỗi).`,
+            `Hãy nói ĐÚNG 1 câu bình luận ngắn (<14 từ) bằng tiếng Việt đời thường trên bàn Poker (có thể khen nể phục, châm biếm mỉa mai, hoặc cay cú chửi thề nhẹ kiểu 'vãi chưởng/ảo ma/non lắm' tùy kết quả).`,
+            `Trả về JSON: {"text":"câu bình luận","tone":"praise"|"roast"|"salty"}`
+          ].join("\n");
+
+          const llm = await callLlmJson(prompt, { maxTokens: 90, timeoutMs: 6500 });
+          if (state.handNumber === snapHand && state.phase === "SHOWDOWN" && llm && llm.text) {
+            const tone = ["praise", "roast", "salty"].includes(llm.tone) ? llm.tone : "salty";
+            showSeatChat(mainAi.id, String(llm.text).trim().slice(0, 90), tone);
+          }
         }
       }
 
