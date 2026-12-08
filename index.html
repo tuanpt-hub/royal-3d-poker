@@ -1880,6 +1880,98 @@
       color: #141007;
     }
 
+    /* External AI API Settings Box */
+    .api-box {
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .api-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .api-fields.hidden {
+      display: none;
+    }
+
+    .api-field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #9ba8a3;
+      margin-bottom: 3px;
+      display: block;
+    }
+
+    .api-input-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .api-input {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(8, 11, 14, 0.8);
+      color: #f3f0e8;
+      font-size: 12px;
+      outline: none;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    .api-input:focus {
+      border-color: #d7a645;
+    }
+
+    .api-mini-btn {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f0ece3;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .api-mini-btn:active {
+      transform: scale(0.96);
+    }
+
+    .api-status {
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: #9ba8a3;
+    }
+
+    .api-status.ok { color: #67e8a8; }
+    .api-status.err { color: #ff8a92; }
+
+    .replay-thought {
+      margin-top: 5px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(55, 182, 121, 0.12);
+      border: 1px solid rgba(55, 182, 121, 0.3);
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: #b7f5d5;
+    }
+
     .rank-list {
       display: flex;
       flex-direction: column;
@@ -2183,6 +2275,53 @@
           <button class="seg-btn" data-val="1">Tự động</button>
         </div>
       </div>
+
+      <!-- External AI API Integration -->
+      <div class="api-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span style="font-size:13px; font-weight:800; color:#f4d68c;">🤖 AI API suy luận sâu</span>
+          <div class="seg-control" id="segApiEnabled">
+            <button class="seg-btn active" data-val="0">Tắt</button>
+            <button class="seg-btn" data-val="1">Bật</button>
+          </div>
+        </div>
+        <div id="apiFields" class="api-fields hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span style="font-size:12px; color:#c8d2ce;">Nhà cung cấp</span>
+            <div class="seg-control" id="segApiProvider">
+              <button class="seg-btn active" data-val="gemini">Gemini</button>
+              <button class="seg-btn" data-val="openai">OpenAI / Khác</button>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span style="font-size:12px; color:#c8d2ce;">Tần suất gọi API</span>
+            <div class="seg-control" id="segApiRouting">
+              <button class="seg-btn active" data-val="smart">Thông minh</button>
+              <button class="seg-btn" data-val="all">Mọi lượt</button>
+            </div>
+          </div>
+          <div>
+            <label class="api-field-label" for="apiKeyInput">API Key (chỉ lưu trong máy bạn)</label>
+            <div class="api-input-row">
+              <input id="apiKeyInput" class="api-input" type="password" placeholder="Dán API Key tại đây..." autocomplete="off" />
+              <button id="btnToggleApiKey" class="api-mini-btn" type="button" title="Hiện/Ẩn key">👁️</button>
+              <button id="btnTestApi" class="api-mini-btn" type="button" style="border-color:rgba(66,200,134,0.45); color:#6ae7aa;">Test</button>
+            </div>
+          </div>
+          <div>
+            <label class="api-field-label" for="apiModelInput">Model</label>
+            <input id="apiModelInput" class="api-input" type="text" value="gemini-2.5-flash" placeholder="gemini-2.5-flash hoặc gpt-4o-mini" />
+          </div>
+          <div id="apiBaseUrlWrap" style="display:none;">
+            <label class="api-field-label" for="apiBaseUrlInput">Base URL (OpenAI / OpenRouter / Proxy)</label>
+            <input id="apiBaseUrlInput" class="api-input" type="text" value="https://api.openai.com/v1" placeholder="https://api.openai.com/v1" />
+          </div>
+          <div id="apiStatus" class="api-status">
+            Kết hợp toán học cục bộ + LLM suy luận chiến thuật. Nếu mạng chậm/lỗi sẽ tự dùng AI cục bộ.
+          </div>
+        </div>
+      </div>
+
       <div style="margin-top:14px; display:flex; gap:8px;">
         <button id="btnResetTable" class="btn-primary-wide" style="height:40px; font-size:13px;">Bắt đầu phiên mới (Reset Chip)</button>
       </div>
@@ -2485,6 +2624,14 @@
           startingStack: 1000,
           sb: 10,
           bb: 20
+        },
+        api: {
+          enabled: false,
+          provider: "gemini", // "gemini" | "openai"
+          routing: "smart",   // "smart" | "all"
+          apiKey: "",
+          model: "gemini-2.5-flash",
+          baseUrl: "https://api.openai.com/v1"
         },
         cameraMode: 0,
         coachEnabled: true,
@@ -2820,7 +2967,7 @@
         scheduleTurn();
       }
 
-      function recordHandEvent(actor, actionText, actionType = "deal", revealAll = false) {
+      function recordHandEvent(actor, actionText, actionType = "deal", revealAll = false, thought = "") {
         state.handLog.push({
           phase: state.phase,
           pot: state.pot,
@@ -2831,6 +2978,7 @@
           actionText,
           actionType,
           revealAll,
+          thought,
           community: state.community.map(c => ({ rank: c.rank, suit: c.suit })),
           players: state.players.map(p => ({
             id: p.id,
@@ -2931,7 +3079,7 @@
         return true;
       }
 
-      function applyAction(player, type, raiseToAmount = 0) {
+      function applyAction(player, type, raiseToAmount = 0, thought = "") {
         const toCall = Math.max(0, state.currentBet - player.bet);
 
         if (player.isHuman) {
@@ -3019,7 +3167,7 @@
           Sound.chip();
         }
 
-        recordHandEvent(player, player.lastAction || type, player.lastActionType || type, false);
+        recordHandEvent(player, player.lastAction || type, player.lastActionType || type, false, thought);
         state.actedThisRound.add(player.id);
         elCoachPopover.classList.remove("open");
         elRaisePanel.classList.remove("open");
@@ -3384,7 +3532,111 @@
         return adj;
       }
 
-      function runAiTurn(ai) {
+      /* ======================== EXTERNAL AI API (HYBRID LLM) ======================== */
+      function formatCardsShort(cards) {
+        return cards.map(c => `${RANK_STR[c.rank]}${SUIT_SYMBOL[c.suit]}`).join(" ");
+      }
+
+      function shouldUseApiForTurn(ai, strength, toCall) {
+        if (!state.api.enabled || !state.api.apiKey || !state.api.apiKey.trim()) return false;
+        if (state.api.routing === "all") return true;
+        // Smart Routing: always use API on Flop/Turn/River, or on interesting Pre-flop spots
+        if (state.phase !== "PREFLOP") return true;
+        if (toCall >= state.config.bb * 2) return strength >= 0.34; // facing raise/3-bet with playable hand
+        return strength >= 0.44;
+      }
+
+      async function callExternalAiApi(ai, ctx) {
+        const api = state.api;
+        const key = (api.apiKey || "").trim();
+        const model = (api.model || (api.provider === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini")).trim();
+        if (!key || !model) return null;
+
+        const recentActions = state.handLog.slice(-6).map(e => `[${e.phase}] ${e.actorName}: ${e.actionText}`).join(" | ");
+        const heroVpip = state.stats.hands >= 3 ? Math.round((state.stats.vpipCount / state.stats.hands) * 100) : null;
+        const heroPfr = state.stats.hands >= 3 ? Math.round((state.stats.pfrCount / state.stats.hands) * 100) : null;
+
+        const prompt = [
+          `Bạn đang nhập vai người chơi Poker Texas Hold'em: ${ai.name} (${ai.profile.style}, nhịp hiện tại: ${ai.gear || "normal"}).`,
+          `Mô tả phong cách: ${ai.profile.desc}`,
+          `Trạng thái ván bài:`,
+          `- Vòng: ${state.phase} | Vị trí: ${ctx.posLabel} | Số đối thủ còn lại: ${ctx.activeCount}`,
+          `- Bài tẩy của bạn: ${formatCardsShort(ai.cards)} (${ctx.handLabel})`,
+          `- Bài chung: ${state.community.length ? formatCardsShort(state.community) : "Chưa chia"}`,
+          `- Stack của bạn: $${ai.stack} | Pot: $${state.pot} | Cần theo (toCall): $${ctx.toCall}`,
+          `- Nếu tố (raise): tối thiểu $${ctx.minRaiseTo}, tối đa (All-In) $${ai.bet + ai.stack}`,
+          `- Toán học cục bộ: Tỉ lệ thắng (Equity) ~${Math.round(ctx.strength * 100)}%, Pot Odds ${Math.round(ctx.potOdds * 100)}%, Độ ướt mặt bài ${Math.round(ctx.texture.wetness * 100)}%, Bài đợi mạnh: ${ctx.draws.strongDraw ? "Có" : "Không"}`,
+          heroVpip !== null ? `- Hồ sơ đối thủ Hero: VPIP ${heroVpip}%, PFR ${heroPfr}%` : "",
+          recentActions ? `- Diễn biến gần nhất: ${recentActions}` : "",
+          `Hãy chọn hành động hợp lệ tối ưu theo đúng phong cách nhân vật và trả về DUY NHẤT JSON hợp lệ (không markdown):`,
+          `{"action":"fold"|"check"|"call"|"raise","raiseTo":${ctx.minRaiseTo},"thought":"1 câu tiếng Việt ngắn gọn (<22 từ) nêu lý do chiến thuật"}`
+        ].filter(Boolean).join("\n");
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+
+        try {
+          let rawText = "";
+          if (api.provider === "gemini") {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+            const resp = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              signal: controller.signal,
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                  temperature: 0.7,
+                  maxOutputTokens: 160,
+                  responseMimeType: "application/json"
+                }
+              })
+            });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          } else {
+            const base = (api.baseUrl || "https://api.openai.com/v1").trim().replace(/\/+$/, "");
+            const resp = await fetch(`${base}/chat/completions`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${key}`
+              },
+              signal: controller.signal,
+              body: JSON.stringify({
+                model,
+                temperature: 0.7,
+                max_tokens: 160,
+                messages: [
+                  { role: "system", content: "You are a strategic Texas Hold'em poker AI. Reply with strictly valid JSON only." },
+                  { role: "user", content: prompt }
+                ]
+              })
+            });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            rawText = data?.choices?.[0]?.message?.content || "";
+          }
+
+          const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+          if (!jsonMatch) return null;
+          const parsed = JSON.parse(jsonMatch[0]);
+          const act = String(parsed.action || "").toLowerCase().trim();
+          if (!["fold", "check", "call", "raise"].includes(act)) return null;
+          return {
+            action: act,
+            raiseTo: Number(parsed.raiseTo) || ctx.minRaiseTo,
+            thought: typeof parsed.thought === "string" ? parsed.thought.trim().slice(0, 140) : ""
+          };
+        } catch (_) {
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function runAiTurn(ai) {
         const prof = ai.profile;
         const diff = AI_DIFFICULTY[state.config.difficulty] || AI_DIFFICULTY[3];
         const toCall = Math.max(0, state.currentBet - ai.bet);
@@ -3420,7 +3672,45 @@
         // 2. Positional Awareness (UTG -> MP -> CO -> BTN)
         const n = state.players.length;
         const idx = state.players.indexOf(ai);
-        const relPos = (idx - state.dealerIdx + n) % n; // 0 = BTN, 1 = SB, 2 = BB, 3 = UTG...
+        const relPos = (idx - state.dealerIdx + n) % n;
+        const posLabel = relPos === 0 ? "BTN" : relPos === 1 ? "SB" : relPos === 2 ? "BB" : (n >= 4 && relPos === n - 1) ? "CO" : "EP/MP";
+        const texturePre = analyzeBoardTexture(state.community);
+        const drawsPre = detectDraws(ai.cards, state.community);
+
+        // Hybrid External AI API Path (if enabled & selected by Smart Routing)
+        if (shouldUseApiForTurn(ai, strength, toCall)) {
+          const handSnap = state.handNumber;
+          const turnSnap = state.turnIdx;
+          const seatRef = seatDomMap.get(ai.id);
+          const badgeEl = seatRef ? seatRef.root.querySelector(".turn-badge") : null;
+          if (badgeEl) badgeEl.textContent = "🤖 ĐANG TÍNH...";
+
+          const handLabel = evaluateBestHand([...ai.cards, ...state.community]).label;
+          const apiDecision = await callExternalAiApi(ai, {
+            posLabel, activeCount, toCall, potOdds, minRaiseTo, strength,
+            handLabel, texture: texturePre, draws: drawsPre
+          });
+
+          if (badgeEl) badgeEl.textContent = "ĐANG CHƠI";
+          // Abort if hand/turn changed while waiting for network
+          if (state.handNumber !== handSnap || state.turnIdx !== turnSnap || state.phase === "SHOWDOWN") return;
+
+          if (apiDecision) {
+            let act = apiDecision.action;
+            if (toCall === 0 && act === "fold") act = "check";
+            if (toCall === 0 && act === "call") act = "check";
+            if (toCall > 0 && act === "check") act = "call";
+            if (act === "raise" && !canRaise) act = toCall > 0 ? "call" : "check";
+
+            const maxTotal = ai.bet + ai.stack;
+            const targetRaise = act === "raise"
+              ? Math.min(maxTotal, Math.max(minRaiseTo, roundChip(apiDecision.raiseTo)))
+              : 0;
+            applyAction(ai, act, targetRaise, apiDecision.thought);
+            return;
+          }
+        }
+
         const isBTN = relPos === 0;
         const isCO = n >= 4 && relPos === n - 1;
         const isLatePos = isBTN || isCO;
@@ -3818,7 +4108,8 @@
       function renderAll() {
         elApp.classList.toggle("four-color", state.config.fourColor);
         const diffName = (AI_DIFFICULTY[state.config.difficulty] || AI_DIFFICULTY[3]).name;
-        elTableMeta.textContent = `$${state.config.sb}/$${state.config.bb} • Ván #${state.handNumber} • AI: ${diffName}`;
+        const apiTag = (state.api.enabled && state.api.apiKey.trim()) ? " • 🤖 API" : "";
+        elTableMeta.textContent = `$${state.config.sb}/$${state.config.bb} • Ván #${state.handNumber} • AI: ${diffName}${apiTag}`;
 
         if (state.pot !== state.lastPotRendered) {
           elPotAmount.textContent = `$${state.pot.toLocaleString("en-US")}`;
@@ -3936,6 +4227,10 @@
           `;
         }).join("");
 
+        const thoughtHtml = step.thought
+          ? `<div class="replay-thought">💭 ${step.thought.replace(/[<>&]/g, ch => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[ch]))}</div>`
+          : "";
+
         $("replayContent").innerHTML = `
           <div class="replay-top-meta">
             <span class="replay-phase-tag">${step.phase}</span>
@@ -3949,6 +4244,7 @@
             <div class="replay-action-text">
               <div class="replay-actor">${step.actorName}</div>
               <div class="replay-move">${step.actionText}</div>
+              ${thoughtHtml}
             </div>
           </div>
           <div class="replay-players-list">${playersHtml}</div>
@@ -4375,6 +4671,130 @@
         saveSession();
       });
 
+      /* -------- External AI API Settings Listeners -------- */
+      const API_STORAGE_KEY = "royal3d_poker_api_v1";
+
+      function saveApiConfig() {
+        try {
+          localStorage.setItem(API_STORAGE_KEY, JSON.stringify(state.api));
+        } catch (_) {}
+      }
+
+      function loadApiConfig() {
+        try {
+          const raw = localStorage.getItem(API_STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (!saved) return;
+          if (typeof saved.enabled === "boolean") state.api.enabled = saved.enabled;
+          if (saved.provider === "gemini" || saved.provider === "openai") state.api.provider = saved.provider;
+          if (saved.routing === "smart" || saved.routing === "all") state.api.routing = saved.routing;
+          if (typeof saved.apiKey === "string") state.api.apiKey = saved.apiKey;
+          if (typeof saved.model === "string" && saved.model.trim()) state.api.model = saved.model;
+          if (typeof saved.baseUrl === "string" && saved.baseUrl.trim()) state.api.baseUrl = saved.baseUrl;
+        } catch (_) {}
+      }
+
+      function syncApiUI() {
+        setSegActive("segApiEnabled", state.api.enabled ? "1" : "0");
+        setSegActive("segApiProvider", state.api.provider);
+        setSegActive("segApiRouting", state.api.routing);
+        $("apiFields").classList.toggle("hidden", !state.api.enabled);
+        $("apiKeyInput").value = state.api.apiKey || "";
+        $("apiModelInput").value = state.api.model || (state.api.provider === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini");
+        $("apiBaseUrlInput").value = state.api.baseUrl || "https://api.openai.com/v1";
+        $("apiBaseUrlWrap").style.display = state.api.provider === "openai" ? "block" : "none";
+      }
+
+      bindSeg("segApiEnabled", val => {
+        state.api.enabled = val === "1";
+        syncApiUI();
+        saveApiConfig();
+        renderAll();
+      });
+
+      bindSeg("segApiProvider", val => {
+        state.api.provider = val;
+        if (val === "gemini" && (!state.api.model || state.api.model.startsWith("gpt-"))) {
+          state.api.model = "gemini-2.5-flash";
+        } else if (val === "openai" && (!state.api.model || state.api.model.startsWith("gemini-"))) {
+          state.api.model = "gpt-4o-mini";
+        }
+        syncApiUI();
+        saveApiConfig();
+      });
+
+      bindSeg("segApiRouting", val => {
+        state.api.routing = val;
+        saveApiConfig();
+      });
+
+      $("apiKeyInput").addEventListener("input", e => {
+        state.api.apiKey = e.target.value.trim();
+        saveApiConfig();
+        renderAll();
+      });
+
+      $("apiModelInput").addEventListener("input", e => {
+        state.api.model = e.target.value.trim();
+        saveApiConfig();
+      });
+
+      $("apiBaseUrlInput").addEventListener("input", e => {
+        state.api.baseUrl = e.target.value.trim();
+        saveApiConfig();
+      });
+
+      $("btnToggleApiKey").addEventListener("click", () => {
+        const inp = $("apiKeyInput");
+        inp.type = inp.type === "password" ? "text" : "password";
+      });
+
+      $("btnTestApi").addEventListener("click", async () => {
+        const statusEl = $("apiStatus");
+        const key = (state.api.apiKey || "").trim();
+        if (!key) {
+          statusEl.className = "api-status err";
+          statusEl.textContent = "❌ Vui lòng dán API Key trước khi kiểm tra.";
+          return;
+        }
+        statusEl.className = "api-status";
+        statusEl.textContent = "⏳ Đang kiểm tra kết nối AI API...";
+        const t0 = performance.now();
+        try {
+          const fakeAi = state.players.find(p => !p.isHuman) || {
+            name: "Đức Pro",
+            gear: "normal",
+            stack: 1000,
+            bet: 0,
+            cards: [{ rank: 14, suit: "s" }, { rank: 13, suit: "s" }],
+            profile: AI_PROFILES[4]
+          };
+          const res = await callExternalAiApi(fakeAi, {
+            posLabel: "BTN",
+            activeCount: 2,
+            toCall: 20,
+            potOdds: 0.25,
+            minRaiseTo: 60,
+            strength: 0.72,
+            handLabel: "A-K đồng chất",
+            texture: { wetness: 0.2, isPaired: false },
+            draws: { strongDraw: false }
+          });
+          const ms = Math.round(performance.now() - t0);
+          if (res && res.action) {
+            statusEl.className = "api-status ok";
+            statusEl.textContent = `✅ Kết nối thành công (${ms}ms)! Mẫu phản hồi: ${res.action.toUpperCase()}${res.thought ? ` — "${res.thought}"` : ""}`;
+          } else {
+            statusEl.className = "api-status err";
+            statusEl.textContent = "❌ Không nhận được phản hồi hợp lệ. Kiểm tra lại API Key, tên Model hoặc CORS/Base URL.";
+          }
+        } catch (err) {
+          statusEl.className = "api-status err";
+          statusEl.textContent = `❌ Lỗi kết nối: ${err?.message || "Không thể gọi API"}`;
+        }
+      });
+
       $("btnResetTable").addEventListener("click", () => {
         $("settingsModal").classList.remove("open");
         clearSession();
@@ -4466,6 +4886,7 @@
         $("btnCoachToggle").classList.toggle("active", state.coachEnabled);
         elTrainerStrip.classList.toggle("hidden", !state.coachEnabled);
         $("btnSound").textContent = Sound.isEnabled() ? "🔊" : "🔇";
+        syncApiUI();
       }
 
       function loadSession() {
@@ -4523,6 +4944,7 @@
       }
 
       /* ======================== BOOT ======================== */
+      loadApiConfig();
       if (!loadSession()) {
         initPlayers();
         syncSettingsUI();
