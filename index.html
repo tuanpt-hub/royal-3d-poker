@@ -511,10 +511,9 @@
       width: 44px;
       height: 62px;
       position: relative;
-      transform-style: preserve-3d;
-      transform: rotateY(0deg) translateZ(0);
+      transform: translateZ(0);
       transition:
-        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
         opacity 0.35s ease,
         filter 0.35s ease;
       will-change: transform, opacity;
@@ -522,7 +521,7 @@
 
     .card-3d.deal-enter {
       opacity: 0;
-      transform: translateY(-22px) translateZ(28px) scale(0.82) rotateY(180deg);
+      transform: translateY(-20px) scale(0.8);
     }
 
     .card-3d.hero-card {
@@ -535,21 +534,25 @@
       height: 45px;
     }
 
-    .card-3d.face-down {
-      transform: rotateY(180deg);
+    .seat-cards .card-3d.ai-card:first-child {
+      transform: rotate(-5deg);
+    }
+
+    .seat-cards .card-3d.ai-card:last-child {
+      transform: rotate(5deg);
     }
 
     .card-3d.face-down .card-front {
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
-      transition: opacity 0.12s ease, visibility 0.12s ease;
+      z-index: 1;
     }
 
     .card-3d:not(.face-down) .card-front {
       opacity: 1;
       visibility: visible;
-      transition: opacity 0.18s ease 0.14s, visibility 0.18s ease 0.14s;
+      z-index: 2;
     }
 
     .card-3d.face-down .card-back {
@@ -561,11 +564,22 @@
     .card-3d:not(.face-down) .card-back {
       opacity: 0;
       visibility: hidden;
-      transition: opacity 0.14s ease 0.12s, visibility 0.14s ease 0.12s;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .card-3d.just-revealed {
+      animation: revealFlip 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes revealFlip {
+      0% { transform: scaleX(1) translateY(0); }
+      45% { transform: scaleX(0.08) translateY(-5px); }
+      100% { transform: scaleX(1) translateY(0); }
     }
 
     .card-3d.winning-card {
-      transform: translateY(-7px) translateZ(14px) scale(1.06);
+      transform: translateY(-7px) translateZ(14px) scale(1.06) !important;
     }
 
     .card-3d.winning-card .card-front {
@@ -581,9 +595,8 @@
       position: absolute;
       inset: 0;
       border-radius: 6px;
-      backface-visibility: hidden;
-      -webkit-backface-visibility: hidden;
       overflow: hidden;
+      transition: opacity 0.16s ease;
     }
 
     .card-front {
@@ -648,12 +661,11 @@
     .card-3d.ai-card .card-suit-sm { font-size: 8.5px; }
     .card-3d.ai-card .card-suit-center { font-size: 14px; right: 2px; bottom: 1px; }
 
-    /* Darker, unmistakably distinct face-down card back */
+    /* Darker, unmistakably distinct face-down card back (always visible on all browsers) */
     .card-back {
-      transform: rotateY(180deg);
-      background: linear-gradient(155deg, #1b222c 0%, #0e1319 55%, #070a0e 100%);
-      border: 1.5px solid #434f5e;
-      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.08);
+      background: linear-gradient(155deg, #1e2733 0%, #10161e 55%, #070a0f 100%);
+      border: 1.5px solid #526275;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.72), inset 0 1px 1px rgba(255, 255, 255, 0.12);
     }
 
     .card-back::after {
@@ -661,9 +673,9 @@
       position: absolute;
       inset: 3px;
       border-radius: 3px;
-      border: 1px solid rgba(130, 152, 178, 0.22);
+      border: 1px solid rgba(162, 184, 212, 0.28);
       background-image:
-        repeating-linear-gradient(45deg, rgba(148, 170, 198, 0.1) 0, rgba(148, 170, 198, 0.1) 1px, transparent 1px, transparent 4px),
+        repeating-linear-gradient(45deg, rgba(168, 190, 218, 0.12) 0, rgba(168, 190, 218, 0.12) 1px, transparent 1px, transparent 4px),
         repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.45) 0, rgba(0, 0, 0, 0.45) 1px, transparent 1px, transparent 4px);
     }
 
@@ -673,8 +685,8 @@
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
-      font-size: 12px;
-      color: rgba(186, 160, 102, 0.28);
+      font-size: 13px;
+      color: rgba(214, 184, 114, 0.42);
       z-index: 1;
     }
 
@@ -2214,33 +2226,38 @@
       const AI_PROFILES = [
         {
           id: "ai1", name: "Minh TAG", initials: "MT", color: "#2d6a4f",
-          style: "Tight-Aggressive",
-          desc: "Chơi chọn lọc bài mạnh nhưng tố rất quyết đoán. Ít bluff vô căn cứ, biết tôn trọng cú raise lớn.",
-          tightness: 0.62, aggression: 0.72, bluffFreq: 0.14, callLoose: 0.25
+          style: "Shark (Chắc & Sắc)",
+          desc: "Chọn lọc bài kỹ nhưng tấn công rất bén. Hay 3-bet đúng lúc, value bet mỏng ở River và thỉnh thoảng Check-Raise trên mặt bài khô.",
+          tightness: 0.62, aggression: 0.74, bluffFreq: 0.16, callLoose: 0.24,
+          trapBias: 0.14, floatRate: 0.16, overbetRate: 0.14, checkRaiseRate: 0.24, scareBluffRate: 0.18, gearShiftRate: 0.28
         },
         {
           id: "ai2", name: "Linh LAG", initials: "LL", color: "#9c4221",
-          style: "Loose-Aggressive",
-          desc: "Áp lực liên tục, mở rộng range bài, hay c-bet và 3-bet để cướp pot. Cần bẫy bằng bài mạnh.",
-          tightness: 0.34, aggression: 0.86, bluffFreq: 0.30, callLoose: 0.45
+          style: "Maniac (Áp lực & Liều)",
+          desc: "Tạo áp lực liên tục nhiều vòng, hay bắn over-bet khi xuất hiện lá bài đáng sợ (Át/Thùng) và float Flop để cướp Pot ở Turn.",
+          tightness: 0.30, aggression: 0.88, bluffFreq: 0.32, callLoose: 0.44,
+          trapBias: 0.08, floatRate: 0.30, overbetRate: 0.32, checkRaiseRate: 0.22, scareBluffRate: 0.36, gearShiftRate: 0.38
         },
         {
           id: "ai3", name: "Hùng Nit", initials: "HN", color: "#3b526b",
-          style: "Tight-Passive",
-          desc: "Chỉ theo đến cùng khi có bài rất mạnh. Dễ bỏ bài trước áp lực — mục tiêu tốt để cướp blind.",
-          tightness: 0.76, aggression: 0.32, bluffFreq: 0.05, callLoose: 0.18
+          style: "Rock & Trapper (Đặt bẫy)",
+          desc: "Siêu kiên nhẫn ở Pre-flop, bỏ bài rác nhanh — nhưng khi trúng bài mạnh rất hay Check đặt bẫy (Slow-play / Check-Raise) khiến đối thủ sập hầm.",
+          tightness: 0.76, aggression: 0.44, bluffFreq: 0.07, callLoose: 0.18,
+          trapBias: 0.38, floatRate: 0.08, overbetRate: 0.12, checkRaiseRate: 0.32, scareBluffRate: 0.08, gearShiftRate: 0.20
         },
         {
           id: "ai4", name: "Trang Call", initials: "TC", color: "#8c5a2b",
-          style: "Calling Station",
-          desc: "Rất thích theo bài với đôi nhỏ hoặc bài đợi. Đừng bluff nhiều, hãy value bet thật dày khi có bài!",
-          tightness: 0.30, aggression: 0.28, bluffFreq: 0.07, callLoose: 0.75
+          style: "Floater (Bám dai & Bất ngờ)",
+          desc: "Hay theo bài rộng ở Flop (Float) rồi bất ngờ tung cú Donk-bet hoặc cướp Pot ở Turn/River khi bạn Check — cực kỳ khó đọc bài.",
+          tightness: 0.32, aggression: 0.42, bluffFreq: 0.15, callLoose: 0.68,
+          trapBias: 0.16, floatRate: 0.40, overbetRate: 0.16, checkRaiseRate: 0.14, scareBluffRate: 0.22, gearShiftRate: 0.34
         },
         {
           id: "ai5", name: "Đức Pro", initials: "ĐP", color: "#7a2e3a",
-          style: "Balanced GTO",
-          desc: "Cân bằng giữa value bet và bluff theo Pot Odds & vị trí. Đối thủ khó nhằn nhất trên bàn.",
-          tightness: 0.52, aggression: 0.68, bluffFreq: 0.20, callLoose: 0.35
+          style: "GTO Chameleon (Biến hóa)",
+          desc: "Đổi nhịp chơi liên tục giữa chắc và hổ báo, dùng chiến thuật pha trộn (mixed strategy), phân cực over-bet River và thích nghi mạnh nhất với bạn.",
+          tightness: 0.50, aggression: 0.72, bluffFreq: 0.24, callLoose: 0.34,
+          trapBias: 0.22, floatRate: 0.26, overbetRate: 0.26, checkRaiseRate: 0.26, scareBluffRate: 0.28, gearShiftRate: 0.48
         }
       ];
 
@@ -2740,6 +2757,14 @@
           p.allIn = false;
           p.lastAction = null;
           p.lastActionType = null;
+          p._floatedFlop = false;
+          p._checkedToTrap = false;
+          if (!p.isHuman && p.profile) {
+            if (!p.gear || Math.random() < (p.profile.gearShiftRate || 0.25)) {
+              const gears = ["normal", "normal", "aggressive", "tight", "tricky"];
+              p.gear = gears[Math.floor(Math.random() * gears.length)];
+            }
+          }
         }
 
         state.handNumber++;
@@ -3369,6 +3394,22 @@
         const canRaise = ai.stack > toCall;
         const minRaiseTo = state.currentBet + state.minRaise;
 
+        // Dynamic Gear-Shifting modifiers (makes each AI flexible & unpredictable)
+        const gear = ai.gear || "normal";
+        let gTight = prof.tightness;
+        let gAggr = prof.aggression;
+        let gBluff = prof.bluffFreq;
+        let gTrap = prof.trapBias || 0.14;
+        if (gear === "aggressive") {
+          gTight -= 0.08; gAggr += 0.12; gBluff += 0.08;
+        } else if (gear === "tight") {
+          gTight += 0.09; gAggr -= 0.06; gBluff -= 0.05;
+        } else if (gear === "tricky") {
+          gTrap += 0.16; gBluff += 0.06;
+        }
+        gTight = Math.max(0.15, Math.min(0.88, gTight));
+        gAggr = Math.max(0.20, Math.min(0.95, gAggr));
+
         // 1. Hand Strength / Equity
         let strength = 0.5;
         if (state.phase === "PREFLOP") {
@@ -3387,16 +3428,18 @@
         const isEarlyPos = n >= 5 && (relPos === 3 || relPos === 4);
 
         let posAdj = 0;
-        if (isBTN) posAdj = 0.07;
-        else if (isCO) posAdj = 0.04;
+        if (isBTN) posAdj = 0.075;
+        else if (isCO) posAdj = 0.045;
         else if (isEarlyPos) posAdj = -0.05;
         strength += posAdj * diff.posWeight;
 
-        // 3. Board Texture, Draws, C-Bet & Exploitative Hero Profiling
+        // 3. Board Texture, Scare Cards, Draws, C-Bet & Exploitative Hero Profiling
         const texture = analyzeBoardTexture(state.community);
         const draws = detectDraws(ai.cards, state.community);
         const exploit = getHeroExploitAdjustments(diff.adaptStrength);
         const isPFA = state.preflopAggressorId === ai.id;
+        const lastCard = state.community.length >= 4 ? state.community[state.community.length - 1] : null;
+        const isScareCard = lastCard && (lastCard.rank >= 13 || texture.flushThreat >= 0.72 || texture.straightThreat >= 0.6);
 
         // Slight controlled noise scaled by difficulty
         const noise = (Math.random() - 0.5) * diff.noise;
@@ -3421,77 +3464,114 @@
           }
         }
 
-        // Compute effective bluff & semi-bluff intent
-        const effBluffFreq = Math.max(0.02, prof.bluffFreq * diff.bluffMult + exploit.bluffDelta);
-        const wantsSemiBluff = draws.strongDraw && Math.random() < (0.52 * diff.semiBluffSkill + prof.aggression * 0.25);
-        const wantsRiverPolarBluff = state.phase === "RIVER" && perceived < 0.28 && Math.random() < (effBluffFreq * (diff.boardAware * 0.8 + 0.3));
-        const wantsBluff = wantsSemiBluff || wantsRiverPolarBluff || (Math.random() < effBluffFreq && (state.phase !== "PREFLOP" || isLatePos));
+        // Compute effective bluff, scare-card bluff, semi-bluff & float-stab intent
+        const effBluffFreq = Math.max(0.02, gBluff * diff.bluffMult + exploit.bluffDelta);
+        const wantsSemiBluff = draws.strongDraw && Math.random() < (0.50 * diff.semiBluffSkill + gAggr * 0.25);
+        const wantsScareBluff = isScareCard && perceived < 0.42 && Math.random() < ((prof.scareBluffRate || 0.18) * diff.boardAware + effBluffFreq * 0.4);
+        const wantsFloatStab = ai._floatedFlop && state.phase === "TURN" && toCall === 0 && Math.random() < ((prof.floatRate || 0.2) + 0.35 * diff.boardAware);
+        const wantsRiverPolarBluff = state.phase === "RIVER" && perceived < 0.28 && Math.random() < (effBluffFreq * (diff.boardAware * 0.85 + 0.3));
+        const wantsBluff = wantsSemiBluff || wantsScareBluff || wantsFloatStab || wantsRiverPolarBluff || (Math.random() < effBluffFreq && (state.phase !== "PREFLOP" || isLatePos));
 
-        // 5. Slow-play / Trap check on dry boards with monster hands (Level 3-5)
-        const isMonster = state.phase !== "PREFLOP" && state.phase !== "RIVER" && perceived > 0.86;
-        const shouldTrap = isMonster && texture.wetness < 0.45 && Math.random() < (diff.trapFreq + exploit.trapDelta);
+        // 5. Slow-play / Check-Raise Trap decision (especially Hùng Nit, Đức Pro, tricky gear)
+        const isMonster = state.phase !== "PREFLOP" && state.phase !== "RIVER" && perceived > 0.84;
+        const trapChance = Math.min(0.65, (diff.trapFreq * 0.65 + gTrap * 0.85 + exploit.trapDelta));
+        const shouldTrap = isMonster && texture.wetness < 0.55 && Math.random() < trapChance;
 
-        // 6. Dynamic Bet Sizing based on Board Texture & Street
-        const wetSizingBonus = texture.wetness * 0.28 * diff.boardAware;
+        // 6. Flexible Mixed-Strategy Bet Sizing (Probe 35%, Standard 55-70%, Overbet 115%)
+        const wetSizingBonus = texture.wetness * 0.26 * diff.boardAware;
+        let sizingMult = 0.48 + wetSizingBonus + exploit.valueSizeDelta + (Math.random() - 0.5) * 0.16;
+        const wantsOverbet = state.phase !== "PREFLOP" && (perceived > 0.84 || wantsRiverPolarBluff || wantsScareBluff) && Math.random() < ((prof.overbetRate || 0.15) * diff.boardAware);
+        if (wantsOverbet) {
+          sizingMult = 1.05 + Math.random() * 0.28; // Polarized 105% - 133% Pot over-bet!
+        }
+
         const baseSizing = state.phase === "PREFLOP"
-          ? (isLatePos ? 2.5 : 3.0) * state.config.bb
-          : state.pot * Math.max(0.33, Math.min(0.95, 0.48 + wetSizingBonus + exploit.valueSizeDelta));
+          ? (isLatePos ? (2.2 + Math.random() * 0.6) : (2.7 + Math.random() * 0.6)) * state.config.bb
+          : state.pot * Math.max(0.32, Math.min(1.35, sizingMult));
 
         /* ---------- BRANCH A: NO BET TO CALL (CHECK OR BET) ---------- */
         if (toCall === 0) {
           if (shouldTrap) {
+            ai._checkedToTrap = true;
             applyAction(ai, "check");
             return;
           }
 
           // Continuation Bet (C-Bet) on Flop/Turn by Pre-flop Aggressor
           const cbetChance = isPFA && (state.phase === "FLOP" || state.phase === "TURN")
-            ? (texture.wetness < 0.45 ? 0.78 : 0.48) * diff.cbetSkill
+            ? (texture.wetness < 0.45 ? 0.76 : 0.46) * diff.cbetSkill
             : 0;
           const wantsCbet = cbetChance > 0 && Math.random() < cbetChance;
 
-          const valueBetThresh = state.phase === "PREFLOP"
-            ? 0.50 + prof.tightness * 0.16 - posAdj * diff.posWeight
-            : 0.56 + prof.tightness * 0.12 - (diff.boardAware * 0.04);
+          // Occasional surprise Donk-bet by Floater / Tricky profiles on Flop/Turn
+          const wantsDonkBet = !isPFA && (state.phase === "FLOP" || state.phase === "TURN") && perceived > 0.52 && Math.random() < ((prof.floatRate || 0.15) * 0.55);
 
-          if (canRaise && (perceived > valueBetThresh || wantsCbet || (wantsBluff && Math.random() < prof.aggression + 0.15))) {
+          const valueBetThresh = state.phase === "PREFLOP"
+            ? 0.49 + gTight * 0.17 - posAdj * diff.posWeight
+            : 0.55 + gTight * 0.12 - (diff.boardAware * 0.04);
+
+          // Mixed strategy: sometimes check back medium-strong hands for deception
+          const deceptiveCheck = state.phase !== "PREFLOP" && state.phase !== "RIVER" && perceived > 0.58 && perceived < 0.74 && Math.random() < (0.18 + gTrap * 0.4);
+
+          if (canRaise && !deceptiveCheck && (perceived > valueBetThresh || wantsCbet || wantsDonkBet || (wantsBluff && Math.random() < gAggr + 0.16))) {
             let sizing = baseSizing;
-            if (state.phase !== "PREFLOP") {
-              if (wantsCbet && perceived < 0.62 && texture.wetness < 0.45) {
-                sizing = state.pot * 0.38; // Small efficient C-bet on dry board
+            if (state.phase !== "PREFLOP" && !wantsOverbet) {
+              if ((wantsCbet || wantsDonkBet) && perceived < 0.64 && texture.wetness < 0.45) {
+                sizing = state.pot * (0.33 + Math.random() * 0.12); // Small probe / dry c-bet
               } else if (perceived > 0.82 || wantsRiverPolarBluff) {
-                sizing = state.pot * (0.72 + wetSizingBonus * 0.4); // Polarized large value/bluff
+                sizing = state.pot * (0.70 + wetSizingBonus * 0.4);
               }
             }
+            ai._floatedFlop = false;
             const betAmt = roundChip(Math.max(state.config.bb, sizing));
             applyAction(ai, "raise", betAmt);
             return;
           }
 
+          // Mark trap flag if checking a strong draw or medium-strong hand OOP
+          if (state.phase !== "PREFLOP" && (perceived > 0.68 || draws.strongDraw) && Math.random() < (prof.checkRaiseRate || 0.2)) {
+            ai._checkedToTrap = true;
+          }
           applyAction(ai, "check");
           return;
         }
 
         /* ---------- BRANCH B: FACING A BET (FOLD, CALL, OR RAISE) ---------- */
-        // Implied odds bonus when holding a strong draw on Flop/Turn
         const drawBonus = draws.strongDraw ? 0.11 * diff.semiBluffSkill : 0;
         const effectiveThreshold = Math.max(
           0.08,
-          potOdds + (prof.tightness - 0.5) * 0.14 - prof.callLoose * 0.10 + exploit.callDownDelta - drawBonus
+          potOdds + (gTight - 0.5) * 0.14 - prof.callLoose * 0.10 + exploit.callDownDelta - drawBonus
         );
 
+        // Spring Check-Raise Trap! (Value or Semi-bluff)
+        if (canRaise && ai._checkedToTrap && (perceived > 0.66 || draws.strongDraw) && Math.random() < ((prof.checkRaiseRate || 0.22) + 0.35)) {
+          ai._checkedToTrap = false;
+          const crTarget = roundChip(Math.max(minRaiseTo, state.currentBet * (2.5 + Math.random() * 0.6)));
+          applyAction(ai, "raise", crTarget);
+          return;
+        }
+        ai._checkedToTrap = false;
+
         // Value Raise / 3-Bet
-        const raiseThreshold = Math.max(0.68, potOdds + 0.24 - (isLatePos ? 0.03 * diff.posWeight : 0));
-        if (canRaise && !shouldTrap && perceived > raiseThreshold && Math.random() < Math.min(0.95, prof.aggression + 0.12 * diff.boardAware)) {
+        const raiseThreshold = Math.max(0.67, potOdds + 0.23 - (isLatePos ? 0.03 * diff.posWeight : 0));
+        if (canRaise && !shouldTrap && perceived > raiseThreshold && Math.random() < Math.min(0.95, gAggr + 0.12 * diff.boardAware)) {
           const raiseTarget = roundChip(Math.max(minRaiseTo, state.currentBet + Math.max(baseSizing, state.minRaise)));
           applyAction(ai, "raise", raiseTarget);
           return;
         }
 
-        // Semi-bluff Check-Raise / 3-Bet Bluff
-        if (canRaise && (wantsSemiBluff || (wantsBluff && toCall <= state.pot * 0.55)) && Math.random() < (prof.aggression * 0.45 + 0.1 * diff.semiBluffSkill)) {
-          const bluffTarget = roundChip(Math.max(minRaiseTo, state.currentBet * (state.phase === "PREFLOP" ? 2.8 : 2.35)));
+        // Semi-bluff Raise / 3-Bet Bluff / Scare-card Raise
+        if (canRaise && (wantsSemiBluff || wantsScareBluff || (wantsBluff && toCall <= state.pot * 0.55)) && Math.random() < (gAggr * 0.45 + 0.12 * diff.semiBluffSkill)) {
+          const bluffMult = state.phase === "PREFLOP" ? (2.6 + Math.random() * 0.5) : (2.2 + Math.random() * 0.5);
+          const bluffTarget = roundChip(Math.max(minRaiseTo, state.currentBet * bluffMult));
           applyAction(ai, "raise", bluffTarget);
+          return;
+        }
+
+        // Flop Float: Call a small/medium Flop bet with intent to steal on Turn!
+        if (state.phase === "FLOP" && toCall <= state.pot * 0.55 && perceived >= 0.24 && Math.random() < ((prof.floatRate || 0.15) * diff.boardAware)) {
+          ai._floatedFlop = true;
+          applyAction(ai, "call");
           return;
         }
 
@@ -3707,7 +3787,12 @@
           // Smooth card flip & highlight in-place (no DOM rebuild!)
           const reveal = p.isHuman || (showAllCards && !p.folded);
           ref.cardEls.forEach(cardEl => {
+            const wasDown = cardEl.classList.contains("face-down");
             cardEl.classList.toggle("face-down", !reveal);
+            if (wasDown && reveal) {
+              cardEl.classList.add("just-revealed");
+              setTimeout(() => cardEl.classList.remove("just-revealed"), 420);
+            }
             const isWin = reveal && state.winningCardKeys.has(cardEl.dataset.cardKey);
             cardEl.classList.toggle("winning-card", isWin);
             cardEl.classList.toggle("dimmed", hasWinnerCards && reveal && !isWin);
