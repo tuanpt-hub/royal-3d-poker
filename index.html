@@ -3796,15 +3796,20 @@
       }
 
       async function callLlmJson(prompt, opts = {}) {
-        if (!isApiReady()) return null;
         const api = state.api;
-        const key = api.apiKey.trim();
+        const key = (api.apiKey || "").trim();
         const model = (api.model || (api.provider === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini")).trim();
-        if (!model) return null;
+        const throwOnError = !!opts.throwOnError;
 
-        const maxTokens = opts.maxTokens || 320;
-        const timeoutMs = opts.timeoutMs || 9000;
-        const systemPrompt = opts.systemPrompt || "You are an expert Texas Hold'em poker coach. Reply with strictly valid JSON only.";
+        if (!opts.bypassEnabled && !state.api.enabled) return null;
+        if (!key || !model) {
+          if (throwOnError) throw new Error("Thiếu API Key hoặc tên Model.");
+          return null;
+        }
+
+        const maxTokens = Math.max(512, opts.maxTokens || 512);
+        const timeoutMs = opts.timeoutMs || 9500;
+        const systemPrompt = opts.systemPrompt || "You are an expert Texas Hold'em poker AI. Reply with strictly valid JSON only.";
 
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -3812,23 +3817,41 @@
         try {
           let rawText = "";
           if (api.provider === "gemini") {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+            const isVertexKey = key.startsWith("AQ.");
+            const url = isVertexKey
+              ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`
+              : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+
+            const genCfg = {
+              temperature: 0.65,
+              maxOutputTokens: maxTokens,
+              responseMimeType: "application/json"
+            };
+            // Prevent Gemini 2.5 thinking tokens from consuming output budget & slowing down turns
+            if (model.includes("2.5")) {
+              genCfg.thinkingConfig = { thinkingBudget: 0 };
+            }
+
             const resp = await fetch(url, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               signal: controller.signal,
               body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: {
-                  temperature: 0.6,
-                  maxOutputTokens: maxTokens,
-                  responseMimeType: "application/json"
-                }
+                contents: [{ role: "user", parts: [{ text: prompt }] }],
+                generationConfig: genCfg
               })
             });
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            if (!resp.ok) {
+              let errDetail = "";
+              try {
+                const errJson = await resp.json();
+                errDetail = errJson?.error?.message || "";
+              } catch (_) {}
+              throw new Error(`HTTP ${resp.status}${errDetail ? `: ${errDetail}` : ""}`);
+            }
             const data = await resp.json();
-            rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            const parts = data?.candidates?.[0]?.content?.parts || [];
+            rawText = parts.map(p => p.text || "").join("");
           } else {
             const base = (api.baseUrl || "https://api.openai.com/v1").trim().replace(/\/+$/, "");
             const resp = await fetch(`${base}/chat/completions`, {
@@ -3840,7 +3863,7 @@
               signal: controller.signal,
               body: JSON.stringify({
                 model,
-                temperature: 0.6,
+                temperature: 0.65,
                 max_tokens: maxTokens,
                 messages: [
                   { role: "system", content: systemPrompt },
@@ -3848,15 +3871,26 @@
                 ]
               })
             });
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            if (!resp.ok) {
+              let errDetail = "";
+              try {
+                const errJson = await resp.json();
+                errDetail = errJson?.error?.message || "";
+              } catch (_) {}
+              throw new Error(`HTTP ${resp.status}${errDetail ? `: ${errDetail}` : ""}`);
+            }
             const data = await resp.json();
             rawText = data?.choices?.[0]?.message?.content || "";
           }
 
           const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-          if (!jsonMatch) return null;
+          if (!jsonMatch) {
+            if (throwOnError) throw new Error("Phản hồi không chứa JSON hợp lệ.");
+            return null;
+          }
           return JSON.parse(jsonMatch[0]);
-        } catch (_) {
+        } catch (err) {
+          if (throwOnError) throw err;
           return null;
         } finally {
           clearTimeout(timer);
@@ -3872,12 +3906,7 @@
         return strength >= 0.44;
       }
 
-      async function callExternalAiApi(ai, ctx) {
-        const api = state.api;
-        const key = (api.apiKey || "").trim();
-        const model = (api.model || (api.provider === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini")).trim();
-        if (!key || !model) return null;
-
+      async function callExternalAiApi(ai, ctx, extraOpts = {}) {
         const recentActions = state.handLog.slice(-6).map(e => `[${e.phase}] ${e.actorName}: ${e.actionText}`).join(" | ");
         const heroVpip = state.stats.hands >= 3 ? Math.round((state.stats.vpipCount / state.stats.hands) * 100) : null;
         const heroPfr = state.stats.hands >= 3 ? Math.round((state.stats.pfrCount / state.stats.hands) * 100) : null;
@@ -3898,68 +3927,23 @@
           `{"action":"fold"|"check"|"call"|"raise","raiseTo":${ctx.minRaiseTo},"thought":"1 câu tiếng Việt ngắn gọn (<22 từ) nêu lý do chiến thuật"}`
         ].filter(Boolean).join("\n");
 
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 7000);
-
-        try {
-          let rawText = "";
-          if (api.provider === "gemini") {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
-            const resp = await fetch(url, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              signal: controller.signal,
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: {
-                  temperature: 0.7,
-                  maxOutputTokens: 160,
-                  responseMimeType: "application/json"
-                }
-              })
-            });
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            const data = await resp.json();
-            rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-          } else {
-            const base = (api.baseUrl || "https://api.openai.com/v1").trim().replace(/\/+$/, "");
-            const resp = await fetch(`${base}/chat/completions`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${key}`
-              },
-              signal: controller.signal,
-              body: JSON.stringify({
-                model,
-                temperature: 0.7,
-                max_tokens: 160,
-                messages: [
-                  { role: "system", content: "You are a strategic Texas Hold'em poker AI. Reply with strictly valid JSON only." },
-                  { role: "user", content: prompt }
-                ]
-              })
-            });
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            const data = await resp.json();
-            rawText = data?.choices?.[0]?.message?.content || "";
-          }
-
-          const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-          if (!jsonMatch) return null;
-          const parsed = JSON.parse(jsonMatch[0]);
-          const act = String(parsed.action || "").toLowerCase().trim();
-          if (!["fold", "check", "call", "raise"].includes(act)) return null;
-          return {
-            action: act,
-            raiseTo: Number(parsed.raiseTo) || ctx.minRaiseTo,
-            thought: typeof parsed.thought === "string" ? parsed.thought.trim().slice(0, 140) : ""
-          };
-        } catch (_) {
+        const parsed = await callLlmJson(prompt, {
+          maxTokens: 512,
+          timeoutMs: 8500,
+          systemPrompt: "You are a strategic Texas Hold'em poker AI. Reply with strictly valid JSON only.",
+          ...extraOpts
+        });
+        if (!parsed) return null;
+        const act = String(parsed.action || "").toLowerCase().trim();
+        if (!["fold", "check", "call", "raise"].includes(act)) {
+          if (extraOpts.throwOnError) throw new Error(`Action không hợp lệ: ${act || "(trống)"}`);
           return null;
-        } finally {
-          clearTimeout(timer);
         }
+        return {
+          action: act,
+          raiseTo: Number(parsed.raiseTo) || ctx.minRaiseTo,
+          thought: typeof parsed.thought === "string" ? parsed.thought.trim().slice(0, 140) : ""
+        };
       }
 
       async function runAiTurn(ai) {
@@ -5220,18 +5204,19 @@
             handLabel: "A-K đồng chất",
             texture: { wetness: 0.2, isPaired: false },
             draws: { strongDraw: false }
-          });
+          }, { throwOnError: true, bypassEnabled: true, timeoutMs: 12000 });
           const ms = Math.round(performance.now() - t0);
           if (res && res.action) {
+            const modeTag = (state.api.provider === "gemini" && key.startsWith("AQ.")) ? " [Vertex AI]" : "";
             statusEl.className = "api-status ok";
-            statusEl.textContent = `✅ Kết nối thành công (${ms}ms)! Mẫu phản hồi: ${res.action.toUpperCase()}${res.thought ? ` — "${res.thought}"` : ""}`;
+            statusEl.textContent = `✅ Kết nối thành công${modeTag} (${ms}ms)! Mẫu: ${res.action.toUpperCase()}${res.thought ? ` — "${res.thought}"` : ""}`;
           } else {
             statusEl.className = "api-status err";
             statusEl.textContent = "❌ Không nhận được phản hồi hợp lệ. Kiểm tra lại API Key, tên Model hoặc CORS/Base URL.";
           }
         } catch (err) {
           statusEl.className = "api-status err";
-          statusEl.textContent = `❌ Lỗi kết nối: ${err?.message || "Không thể gọi API"}`;
+          statusEl.textContent = `❌ Lỗi: ${err?.message || "Không thể gọi API"}`;
         }
       });
 
