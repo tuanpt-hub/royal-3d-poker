@@ -3127,7 +3127,6 @@
 
         state.winningHandSummary = `🏆 ${winner.name} thắng (Đối thủ bỏ bài)`;
         recordHandEvent(winner, `🏆 Thắng $${state.pot} (Đối thủ bỏ bài)`, "win", false);
-        showToast(`${winner.name} thắng $${state.pot}!`, "Tất cả đối thủ đã bỏ bài");
         finishHandUI();
       }
 
@@ -3207,7 +3206,6 @@
 
         state.winningHandSummary = `🏆 ${bestLabel} • ${winnerNames}`;
         recordHandEvent(mainWinners[0], `🏆 ${winnerNames} thắng $${totalWon} (${bestLabel})`, "win", true);
-        showToast(`${winnerNames} thắng $${totalWon}!`, `Tay bài: ${bestLabel}`);
         finishHandUI();
       }
 
@@ -3219,6 +3217,7 @@
         $("btnAnalyzeHand").textContent = summary.items.length
           ? `🧠 Phân tích • ${summary.grade}`
           : "🧠 Phân tích";
+        saveSession();
         renderAll();
 
         if (state.config.autoNext) {
@@ -4260,6 +4259,7 @@
         elCameraRig.classList.remove("view-top", "view-low");
         if (state.cameraMode === 1) elCameraRig.classList.add("view-top");
         else if (state.cameraMode === 2) elCameraRig.classList.add("view-low");
+        saveSession();
       });
 
       $("btnCoachToggle").addEventListener("click", () => {
@@ -4267,6 +4267,7 @@
         $("btnCoachToggle").classList.toggle("active", state.coachEnabled);
         elTrainerStrip.classList.toggle("hidden", !state.coachEnabled);
         if (!state.coachEnabled) elCoachPopover.classList.remove("open");
+        saveSession();
       });
 
       $("btnCoachHint").addEventListener("click", () => showCoachAdvice());
@@ -4276,6 +4277,7 @@
         const next = !Sound.isEnabled();
         Sound.setEnabled(next);
         $("btnSound").textContent = next ? "🔊" : "🔇";
+        saveSession();
       });
 
       $("btnStats").addEventListener("click", () => {
@@ -4346,31 +4348,38 @@
         const diff = AI_DIFFICULTY[lvl] || AI_DIFFICULTY[3];
         $("difficultyLabel").textContent = `Cấp ${lvl} • ${diff.name}`;
         $("difficultyDesc").textContent = diff.desc;
+        saveSession();
         renderAll();
       });
 
       bindSeg("segPlayers", val => {
         state.config.playerCount = parseInt(val, 10);
         initPlayers();
+        saveSession();
         startNewHand();
       });
 
       bindSeg("segDeck", val => {
         state.config.fourColor = val === "4";
+        saveSession();
         renderAll();
       });
 
       bindSeg("segSpeed", val => {
         state.config.aiDelay = parseInt(val, 10);
+        saveSession();
       });
 
       bindSeg("segAuto", val => {
         state.config.autoNext = val === "1";
+        saveSession();
       });
 
       $("btnResetTable").addEventListener("click", () => {
         $("settingsModal").classList.remove("open");
+        clearSession();
         initPlayers();
+        saveSession();
         startNewHand();
       });
 
@@ -4387,8 +4396,137 @@
         });
       });
 
+      /* ======================== SESSION PERSISTENCE (localStorage) ======================== */
+      const STORAGE_KEY = "royal3d_poker_session_v1";
+
+      function saveSession() {
+        try {
+          const payload = {
+            config: {
+              difficulty: state.config.difficulty,
+              playerCount: state.config.playerCount,
+              fourColor: state.config.fourColor,
+              aiDelay: state.config.aiDelay,
+              autoNext: state.config.autoNext
+            },
+            cameraMode: state.cameraMode,
+            coachEnabled: state.coachEnabled,
+            soundEnabled: Sound.isEnabled(),
+            handNumber: state.handNumber,
+            dealerIdx: state.dealerIdx,
+            stats: {
+              hands: state.stats.hands,
+              wins: state.stats.wins,
+              vpipCount: state.stats.vpipCount,
+              pfrCount: state.stats.pfrCount
+            },
+            players: state.players.map(p => ({
+              id: p.id,
+              stack: p.stack,
+              totalBuyIn: p.totalBuyIn,
+              wins: p.wins,
+              gear: p.gear || "normal",
+              hud: { hands: p.hud.hands, vpip: p.hud.vpip, pfr: p.hud.pfr }
+            }))
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (_) {}
+      }
+
+      function clearSession() {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (_) {}
+      }
+
+      function setSegActive(containerId, val) {
+        const el = $(containerId);
+        if (!el) return;
+        el.querySelectorAll(".seg-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.val === String(val));
+        });
+      }
+
+      function syncSettingsUI() {
+        const lvl = state.config.difficulty;
+        const diff = AI_DIFFICULTY[lvl] || AI_DIFFICULTY[3];
+        setSegActive("segDifficulty", lvl);
+        $("difficultyLabel").textContent = `Cấp ${lvl} • ${diff.name}`;
+        $("difficultyDesc").textContent = diff.desc;
+
+        setSegActive("segPlayers", state.config.playerCount);
+        setSegActive("segDeck", state.config.fourColor ? "4" : "2");
+        setSegActive("segSpeed", state.config.aiDelay);
+        setSegActive("segAuto", state.config.autoNext ? "1" : "0");
+
+        elCameraRig.classList.remove("view-top", "view-low");
+        if (state.cameraMode === 1) elCameraRig.classList.add("view-top");
+        else if (state.cameraMode === 2) elCameraRig.classList.add("view-low");
+
+        $("btnCoachToggle").classList.toggle("active", state.coachEnabled);
+        elTrainerStrip.classList.toggle("hidden", !state.coachEnabled);
+        $("btnSound").textContent = Sound.isEnabled() ? "🔊" : "🔇";
+      }
+
+      function loadSession() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return false;
+          const saved = JSON.parse(raw);
+          if (!saved || !saved.config) return false;
+
+          if ([1, 2, 3, 4, 5].includes(saved.config.difficulty)) state.config.difficulty = saved.config.difficulty;
+          if ([2, 4, 6].includes(saved.config.playerCount)) state.config.playerCount = saved.config.playerCount;
+          if (typeof saved.config.fourColor === "boolean") state.config.fourColor = saved.config.fourColor;
+          if (typeof saved.config.aiDelay === "number") state.config.aiDelay = saved.config.aiDelay;
+          if (typeof saved.config.autoNext === "boolean") state.config.autoNext = saved.config.autoNext;
+
+          if ([0, 1, 2].includes(saved.cameraMode)) state.cameraMode = saved.cameraMode;
+          if (typeof saved.coachEnabled === "boolean") state.coachEnabled = saved.coachEnabled;
+          if (typeof saved.soundEnabled === "boolean") Sound.setEnabled(saved.soundEnabled);
+
+          initPlayers();
+
+          if (typeof saved.handNumber === "number" && saved.handNumber >= 0) state.handNumber = saved.handNumber;
+          if (typeof saved.dealerIdx === "number") state.dealerIdx = saved.dealerIdx % state.players.length;
+          if (saved.stats) {
+            state.stats.hands = Number(saved.stats.hands) || 0;
+            state.stats.wins = Number(saved.stats.wins) || 0;
+            state.stats.vpipCount = Number(saved.stats.vpipCount) || 0;
+            state.stats.pfrCount = Number(saved.stats.pfrCount) || 0;
+          }
+
+          if (Array.isArray(saved.players)) {
+            const byId = new Map(saved.players.map(sp => [sp.id, sp]));
+            for (const p of state.players) {
+              const sp = byId.get(p.id);
+              if (!sp) continue;
+              if (typeof sp.stack === "number" && sp.stack >= 0) p.stack = sp.stack;
+              if (typeof sp.totalBuyIn === "number" && sp.totalBuyIn > 0) p.totalBuyIn = sp.totalBuyIn;
+              if (typeof sp.wins === "number" && sp.wins >= 0) p.wins = sp.wins;
+              if (sp.gear) p.gear = sp.gear;
+              if (sp.hud) {
+                p.hud.hands = Number(sp.hud.hands) || 0;
+                p.hud.vpip = Number(sp.hud.vpip) || 0;
+                p.hud.pfr = Number(sp.hud.pfr) || 0;
+              }
+            }
+          }
+
+          const hero = state.players[0];
+          state.lastHeroPnl = hero ? hero.stack - hero.totalBuyIn : 0;
+          syncSettingsUI();
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
       /* ======================== BOOT ======================== */
-      initPlayers();
+      if (!loadSession()) {
+        initPlayers();
+        syncSettingsUI();
+      }
       startNewHand();
     })();
   </script>
