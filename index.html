@@ -1034,26 +1034,33 @@
     .act-allin { background: #a8242e; color: #ffe5e7; }
     .act-win { background: #238c55; color: #ffffff; }
 
-    /* AI Post-Hand Table Banter Speech Bubble */
+    /* AI Post-Hand Table Banter Speech Bubble (2D overlay — zero 3D table clipping) */
+    .chat-overlay-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 46;
+      overflow: hidden;
+    }
+
     .chat-bubble {
       position: absolute;
-      max-width: 158px;
-      min-width: 96px;
-      padding: 5px 9px;
-      border-radius: 11px;
-      background: rgba(14, 20, 26, 0.96);
-      border: 1px solid rgba(244, 206, 106, 0.45);
+      max-width: 175px;
+      min-width: 105px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      background: rgba(13, 19, 25, 0.96);
+      border: 1px solid rgba(244, 206, 106, 0.5);
       color: #f4f1ea;
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 600;
-      line-height: 1.3;
+      line-height: 1.32;
       text-align: left;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.72);
-      z-index: 30;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
       opacity: 0;
-      pointer-events: none;
-      transform: scale(0.82) translateY(4px);
-      transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: scale(0.86) translateY(5px);
+      transition: opacity 0.26s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
       white-space: normal;
     }
 
@@ -1062,29 +1069,28 @@
       transform: scale(1) translateY(0);
     }
 
+    .chat-bubble .cb-author {
+      font-size: 10px;
+      font-weight: 800;
+      opacity: 0.85;
+      margin-bottom: 2px;
+      color: #f4d68c;
+    }
+
     .chat-bubble.tone-praise {
-      border-color: rgba(66, 200, 134, 0.58);
-      color: #d9ffec;
+      border-color: rgba(66, 200, 134, 0.62);
+      color: #dcffed;
     }
 
     .chat-bubble.tone-roast {
-      border-color: rgba(235, 114, 98, 0.58);
-      color: #ffe3df;
+      border-color: rgba(235, 114, 98, 0.62);
+      color: #ffe5e0;
     }
 
     .chat-bubble.tone-salty {
-      border-color: rgba(244, 198, 92, 0.62);
-      color: #fff2cc;
+      border-color: rgba(244, 198, 92, 0.65);
+      color: #fff3d1;
     }
-
-    /* Smart inward placement per seat so bubbles never clip on mobile */
-    .seat-pos-1 .chat-bubble { bottom: calc(100% + 6px); left: 0; }
-    .seat-pos-2 .chat-bubble { top: calc(100% + 8px); left: 0; }
-    .seat-pos-3 .chat-bubble { top: calc(100% + 12px); left: 50%; transform: translateX(-50%) scale(0.85); text-align: center; }
-    .seat-pos-3 .chat-bubble.visible { transform: translateX(-50%) scale(1); }
-    .seat-pos-4 .chat-bubble { top: calc(100% + 8px); right: 0; }
-    .seat-pos-5 .chat-bubble { bottom: calc(100% + 6px); right: 0; }
-    .seat.has-chat { z-index: 25; opacity: 1 !important; filter: none !important; }
 
     /* Bet Chips placed in front of each player */
     .seat-bet {
@@ -2104,6 +2110,8 @@
         <div id="resultTitle" class="result-toast-title"></div>
         <div id="resultSub" class="result-toast-sub"></div>
       </div>
+
+      <div id="chatOverlayLayer" class="chat-overlay-layer"></div>
 
       <div id="cameraRig" class="camera-rig">
         <div class="table-3d">
@@ -3433,21 +3441,52 @@
 
       /* ======================== POST-HAND AI TABLE BANTER ======================== */
       function clearAllChatBubbles() {
-        seatDomMap.forEach(ref => {
-          if (ref.chatBubble) {
-            ref.chatBubble.className = "chat-bubble";
-            ref.chatBubble.textContent = "";
-          }
-          ref.root.classList.remove("has-chat");
-        });
+        const layer = $("chatOverlayLayer");
+        if (layer) layer.innerHTML = "";
       }
 
       function showSeatChat(playerId, text, tone = "salty") {
+        const layer = $("chatOverlayLayer");
         const ref = seatDomMap.get(playerId);
-        if (!ref || !ref.chatBubble || !text) return;
-        ref.chatBubble.textContent = text;
-        ref.chatBubble.className = `chat-bubble visible tone-${tone}`;
-        ref.root.classList.add("has-chat");
+        const player = state.players.find(p => p.id === playerId);
+        if (!layer || !ref || !player || !text) return;
+
+        let bubble = layer.querySelector(`[data-chat-for="${playerId}"]`);
+        if (!bubble) {
+          bubble = document.createElement("div");
+          bubble.dataset.chatFor = playerId;
+          layer.appendChild(bubble);
+        }
+        bubble.className = `chat-bubble tone-${tone}`;
+        bubble.innerHTML = `<div class="cb-author">${escapeHtml(player.name)}</div><div>${escapeHtml(text)}</div>`;
+
+        // Measure seat & stage in 2D screen space (immune to 3D table plane intersection)
+        const stageRect = layer.getBoundingClientRect();
+        const seatRect = ref.root.getBoundingClientRect();
+        const bW = bubble.offsetWidth || 155;
+        const bH = bubble.offsetHeight || 48;
+
+        let left = seatRect.left - stageRect.left + (seatRect.width - bW) / 2;
+        let top = seatRect.top - stageRect.top - bH - 6;
+
+        // If seat is near the top edge (e.g. Hùng Nit at top center), place neatly beside it
+        if (top < 8) {
+          top = Math.max(8, seatRect.top - stageRect.top + 6);
+          const rightSpace = stageRect.right - seatRect.right;
+          if (rightSpace >= bW + 14) {
+            left = seatRect.right - stageRect.left + 8;
+          } else {
+            left = seatRect.left - stageRect.left - bW - 8;
+          }
+        }
+
+        // Clamp strictly inside stage container
+        left = Math.max(8, Math.min(stageRect.width - bW - 8, left));
+        top = Math.max(8, Math.min(stageRect.height - bH - 8, top));
+
+        bubble.style.left = `${Math.round(left)}px`;
+        bubble.style.top = `${Math.round(top)}px`;
+        requestAnimationFrame(() => bubble.classList.add("visible"));
       }
 
       function pickLocalBanter(ai, ctx) {
