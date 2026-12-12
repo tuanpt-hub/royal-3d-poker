@@ -1299,6 +1299,18 @@
       color: #f4d68c;
     }
 
+    .lc-chip.concept {
+      background: rgba(88, 148, 255, 0.18);
+      color: #93c0ff;
+      border: 1px solid rgba(114, 168, 255, 0.28);
+    }
+
+    .lc-chip.danger {
+      background: rgba(235, 76, 86, 0.22);
+      color: #ff9ba2;
+      border: 1px solid rgba(235, 76, 86, 0.35);
+    }
+
     .lc-options-grid {
       display: grid;
       grid-template-columns: 1fr 1.15fr 1.15fr;
@@ -1351,11 +1363,25 @@
     }
 
     .lc-reason {
-      font-size: 11.5px;
+      font-size: 11.2px;
       line-height: 1.38;
       color: #dce6e1;
-      max-height: 54px;
+      max-height: 76px;
       overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .lc-tactical-line {
+      font-size: 10.5px;
+      line-height: 1.3;
+      color: #b4c6bf;
+    }
+
+    .lc-tactical-line strong {
+      color: #f4d68c;
+      font-weight: 700;
     }
 
     /* Bottom Action Controls */
@@ -3347,10 +3373,8 @@
           const potOdds = toCall > 0 ? toCall / (potBefore + toCall) : 0;
           const oppCount = Math.max(1, getActivePlayers().length - 1);
           const equity = estimateEquity(player.cards, state.community, oppCount, 180);
-          const handLabel = evaluateBestHand([...player.cards, ...state.community]).label;
-          const draws = detectDraws(player.cards, state.community);
-          const texture = analyzeBoardTexture(state.community);
-          const posInfo = getHeroPositionInfo();
+          state.heroEquity = equity;
+          const wsop = computeLocalStepCoach();
           const actualAmount = type === "raise"
             ? Math.min(player.bet + player.stack, Math.max(state.currentBet + state.minRaise, raiseToAmount))
             : type === "call"
@@ -3365,11 +3389,24 @@
             potBefore,
             potOdds,
             equity,
-            handLabel,
-            draws,
-            texture,
-            position: posInfo.label,
-            isLatePos: posInfo.isLate
+            rangeEq: wsop.meta.rangeEq,
+            handLabel: wsop.meta.handClassLabel || wsop.meta.evalRes.label,
+            draws: wsop.meta.draws,
+            texture: wsop.meta.texture,
+            position: wsop.meta.posInfo.label,
+            isLatePos: wsop.meta.posInfo.isLate,
+            isIP: wsop.meta.isIP,
+            isPFA: wsop.meta.isPFA,
+            spr: wsop.meta.spr,
+            spotLabel: wsop.meta.spotLabel,
+            dangerNote: wsop.meta.dangerNote,
+            recAction: wsop.recAction,
+            altAction: wsop.altAction,
+            recConcept: wsop.concept,
+            recSuggestRaise: wsop.suggestRaise,
+            recHeadline: wsop.headline,
+            recReasoning: wsop.reasoning,
+            recVillainRead: wsop.villainRead
           });
         }
 
@@ -4539,12 +4576,414 @@
         if (btnCol) btnCol.textContent = "▴";
       }
 
+      /* ======================== WSOP PRO COACHING ENGINE ======================== */
+      function getPlayerPositionLabel(playerIdx) {
+        const n = state.players.length;
+        if (playerIdx < 0 || playerIdx >= n) return "MP";
+        const rel = (playerIdx - state.dealerIdx + n) % n;
+        if (n === 2) return rel === 0 ? "BTN/SB" : "BB";
+        if (rel === 0) return "BTN";
+        if (rel === 1) return "SB";
+        if (rel === 2) return "BB";
+        if (rel === n - 1) return "CO";
+        if (rel === 3) return "UTG";
+        return "MP";
+      }
+
+      function classifyPreflopHand(cards) {
+        if (!cards || cards.length < 2) {
+          return { code: "??", tier: 6, group: "Không xác định", isPair: false, isSuited: false, isWheelBlocker: false, isSuitedConnector: false, dominatedRisk: false };
+        }
+        const hi = Math.max(cards[0].rank, cards[1].rank);
+        const lo = Math.min(cards[0].rank, cards[1].rank);
+        const isPair = hi === lo;
+        const isSuited = cards[0].suit === cards[1].suit;
+        const gap = hi - lo;
+        const code = isPair
+          ? `${RANK_STR[hi]}${RANK_STR[lo]}`
+          : `${RANK_STR[hi]}${RANK_STR[lo]}${isSuited ? "s" : "o"}`;
+
+        const isWheelBlocker = isSuited && hi === 14 && lo >= 2 && lo <= 5;
+        const isSuitedConnector = isSuited && !isPair && gap <= 2 && hi >= 5 && hi <= 11;
+        const dominatedRisk = !isPair && !isSuited && (
+          (hi === 14 && lo <= 11 && lo >= 8) ||
+          (hi === 13 && lo <= 12 && lo >= 9) ||
+          (hi === 12 && lo <= 11 && lo >= 9) ||
+          (hi === 11 && lo === 10)
+        );
+
+        let tier = 6;
+        let group = "Bài rác (Trash)";
+
+        // Tier 1: Premium Monsters (AA, KK, QQ, AKs)
+        if ((isPair && hi >= 12) || (hi === 14 && lo === 13 && isSuited)) {
+          tier = 1;
+          group = "Siêu bài (Premium)";
+        }
+        // Tier 2: Very Strong (JJ, TT, AKo, AQs, AJs, KQs)
+        else if (
+          (isPair && hi >= 10) ||
+          (hi === 14 && lo === 13) ||
+          (isSuited && ((hi === 14 && lo >= 11) || (hi === 13 && lo === 12)))
+        ) {
+          tier = 2;
+          group = "Bài rất mạnh (Strong)";
+        }
+        // Tier 3: Strong Playable (99-77, AQo, ATs, KJs, KTs, QJs, QTs, JTs)
+        else if (
+          (isPair && hi >= 7) ||
+          (hi === 14 && lo === 12) ||
+          (isSuited && (
+            (hi === 14 && lo === 10) ||
+            (hi === 13 && lo >= 10) ||
+            (hi === 12 && lo >= 10) ||
+            (hi === 11 && lo === 10)
+          ))
+        ) {
+          tier = 3;
+          group = "Bài mạnh dễ đánh (Playable)";
+        }
+        // Tier 4: Speculative / Medium Pairs / Suited Aces / Suited Connectors / AJo, KQo
+        else if (
+          isPair ||
+          (isSuited && hi === 14) ||
+          (isSuited && ((hi === 13 && lo === 9) || (hi === 12 && lo === 9) || (hi === 11 && lo === 9) || (gap === 1 && lo >= 5))) ||
+          (hi === 14 && lo === 11) ||
+          (hi === 13 && lo === 12)
+        ) {
+          tier = 4;
+          group = isPair
+            ? "Đôi nhỏ săn Sám (Set-Mine)"
+            : isWheelBlocker
+              ? "Át đồng chất (Blocker 3-Bet)"
+              : isSuitedConnector
+                ? "Liên chất (Suited Connector)"
+                : "Bài khá (Cẩn thận bị đè Kicker)";
+        }
+        // Tier 5: Steal / Late Position / BB Defend
+        else if (
+          (isSuited && (hi === 13 || (hi === 12 && lo >= 7) || (gap <= 2 && lo >= 4))) ||
+          (hi === 14 && lo >= 7) ||
+          (hi === 13 && lo >= 10) ||
+          (hi === 12 && lo >= 10) ||
+          (hi === 11 && lo === 10)
+        ) {
+          tier = 5;
+          group = "Bài cướp Blind / Thủ BB";
+        }
+
+        return { code, tier, group, hi, lo, isPair, isSuited, isWheelBlocker, isSuitedConnector, dominatedRisk };
+      }
+
+      function detectPreflopSpot(hero) {
+        const pfEvents = state.handLog.filter(e => e.phase === "PREFLOP");
+        const raises = pfEvents.filter(e =>
+          (e.actionType === "raise" || e.actionType === "allin") &&
+          !String(e.actionText || "").startsWith("Đặt")
+        );
+        const limpers = pfEvents.filter(e => e.actionType === "call" && e.actorId !== hero.id);
+        const toCall = Math.max(0, state.currentBet - hero.bet);
+        const lastRaise = raises.length ? raises[raises.length - 1] : null;
+        const aggressorIdx = lastRaise ? state.players.findIndex(p => p.id === lastRaise.actorId) : -1;
+        const aggressor = aggressorIdx >= 0 ? state.players[aggressorIdx] : null;
+        const aggPos = aggressorIdx >= 0 ? getPlayerPositionLabel(aggressorIdx) : null;
+        const activeOppStacks = getActivePlayers().filter(p => !p.isHuman).map(p => p.stack + p.bet);
+        const maxOppEff = activeOppStacks.length ? Math.max(...activeOppStacks) : hero.stack;
+        const effectiveBB = Math.max(1, Math.round(Math.min(hero.stack + hero.bet, maxOppEff) / state.config.bb));
+        const openBB = Number((state.currentBet / state.config.bb).toFixed(1));
+
+        let spot = "RFI";
+        let spotLabel = "Mở Pot (RFI)";
+        if (raises.length === 0) {
+          if (toCall === 0) {
+            spot = "BB_FREE";
+            spotLabel = "BB Xem miễn phí";
+          } else if (limpers.length > 0) {
+            spot = "VS_LIMP";
+            spotLabel = `Gặp ${limpers.length} nhà Limp`;
+          } else {
+            spot = "RFI";
+            spotLabel = "Mở Pot (RFI)";
+          }
+        } else if (raises.length === 1) {
+          spot = "VS_OPEN";
+          spotLabel = `Đối mặt Open ${openBB}BB (${aggPos || "AI"})`;
+        } else if (raises.length === 2) {
+          spot = "VS_3BET";
+          spotLabel = `Đối mặt 3-Bet ${openBB}BB (${aggPos || "AI"})`;
+        } else {
+          spot = "VS_4BET_PLUS";
+          spotLabel = `Đối mặt 4-Bet/All-In ${openBB}BB`;
+        }
+
+        const isTightAgg = !!(aggressor && !aggressor.isHuman && (
+          aggPos === "UTG" || aggPos === "MP" || (aggressor.profile && aggressor.profile.tightness >= 0.52)
+        ));
+        const isLooseAgg = !!(aggressor && !aggressor.isHuman && (
+          aggPos === "BTN" || aggPos === "CO" || aggPos === "SB" || (aggressor.profile && aggressor.profile.aggression >= 0.72)
+        ));
+
+        return { spot, spotLabel, raisesCount: raises.length, limpersCount: limpers.length, aggressor, aggPos, effectiveBB, openBB, isTightAgg, isLooseAgg };
+      }
+
+      function classifyPostflopHand(holeCards, community, evalRes, texture, draws) {
+        if (!community || community.length < 3 || !holeCards || holeCards.length < 2) {
+          return { tier: "AIR", subLabel: evalRes.label, dangerNote: "", fourFlush: false, fourStraight: false, pairedBoard: false, hasOvercards: false };
+        }
+
+        const boardRanks = community.map(c => c.rank).sort((a, b) => b - a);
+        const uniqBoard = [...new Set(boardRanks)];
+        const topBoard = uniqBoard[0];
+        const secondBoard = uniqBoard[1] || 0;
+        const holeRanks = holeCards.map(c => c.rank).sort((a, b) => b - a);
+        const isPocketPair = holeCards[0].rank === holeCards[1].rank;
+
+        // Board danger detection
+        const boardSuitCounts = new Map();
+        const boardRankCounts = new Map();
+        for (const c of community) {
+          boardSuitCounts.set(c.suit, (boardSuitCounts.get(c.suit) || 0) + 1);
+          boardRankCounts.set(c.rank, (boardRankCounts.get(c.rank) || 0) + 1);
+        }
+        let maxBoardSuit = 0;
+        let flushSuit = null;
+        for (const [s, cnt] of boardSuitCounts.entries()) {
+          if (cnt > maxBoardSuit) { maxBoardSuit = cnt; flushSuit = s; }
+        }
+        const fourFlush = maxBoardSuit >= 4;
+        const pairedBoard = Math.max(...boardRankCounts.values()) >= 2;
+        const boardTrips = Math.max(...boardRankCounts.values()) >= 3;
+
+        // Check 4-to-a-straight on board
+        const extBoard = uniqBoard.includes(14) ? [...uniqBoard, 1] : [...uniqBoard];
+        extBoard.sort((a, b) => a - b);
+        let fourStraight = false;
+        for (let i = 0; i <= extBoard.length - 4; i++) {
+          if (extBoard[i + 3] - extBoard[i] <= 4) { fourStraight = true; break; }
+        }
+
+        const heroFlushCards = flushSuit ? holeCards.filter(c => c.suit === flushSuit) : [];
+        const hasTwoOvercards = !isPocketPair && holeRanks[1] > topBoard;
+        const cat = evalRes.cat;
+
+        let tier = "AIR";
+        let subLabel = evalRes.label;
+        let dangerNote = "";
+
+        if (cat >= 7) {
+          tier = "NUTS";
+          subLabel = `${evalRes.label} (Nuts)`;
+        } else if (cat === 6) {
+          tier = "NUTS";
+          subLabel = "Cù lũ (Full House — Monster)";
+        } else if (cat === 5) {
+          const bestHoleFlush = heroFlushCards.length ? Math.max(...heroFlushCards.map(c => c.rank)) : 0;
+          if (bestHoleFlush === 14) {
+            tier = "NUTS";
+            subLabel = "Thùng Át (Nut Flush)";
+          } else if (fourFlush && bestHoleFlush <= 10) {
+            tier = "STRONG";
+            subLabel = "Thùng nhỏ (Mặt 4 lá đồng chất)";
+          } else {
+            tier = "MONSTER";
+            subLabel = bestHoleFlush >= 12 ? "Thùng lớn (Monster)" : "Thùng (Flush)";
+          }
+        } else if (cat === 4) {
+          tier = fourFlush ? "STRONG" : "MONSTER";
+          subLabel = fourFlush ? "Sảnh (Cẩn thận mặt 4 lá đồng chất)" : "Sảnh (Straight)";
+        } else if (cat === 3) {
+          const isSet = isPocketPair && boardRanks.includes(holeRanks[0]);
+          if (boardTrips) {
+            tier = holeRanks[0] === 14 ? "MEDIUM" : "WEAK_PAIR";
+            subLabel = "Sám chung trên bàn (Cẩn thận!)";
+          } else if (isSet) {
+            tier = (fourFlush || fourStraight) ? "STRONG" : "MONSTER";
+            subLabel = `Bộ ba ẩn (Set ${RANK_STR[holeRanks[0]]})`;
+          } else {
+            tier = (fourFlush || fourStraight) ? "MEDIUM" : "MONSTER";
+            subLabel = "Sám cô (Trips)";
+          }
+        } else if (cat === 2) {
+          const hit0 = boardRanks.includes(holeRanks[0]);
+          const hit1 = boardRanks.includes(holeRanks[1]);
+          if (!pairedBoard && hit0 && hit1) {
+            tier = (fourFlush || fourStraight) ? "STRONG" : "MONSTER";
+            subLabel = holeRanks[0] === topBoard ? "2 Đôi lớn (Top Two Pair)" : "2 Đôi thật (Two Pair)";
+          } else if (pairedBoard && (isPocketPair || hit0 || hit1)) {
+            // One pair in hand + pair on board => treat like One Pair relative strength!
+            const pairRank = isPocketPair ? holeRanks[0] : (hit0 ? holeRanks[0] : holeRanks[1]);
+            if (isPocketPair && pairRank > topBoard) {
+              tier = "STRONG";
+              subLabel = `Overpair trên bàn có đôi (${RANK_STR[pairRank]}${RANK_STR[pairRank]})`;
+            } else if (pairRank === topBoard) {
+              tier = "STRONG";
+              subLabel = "Top Pair + Đôi trên bàn";
+            } else {
+              tier = "MEDIUM";
+              subLabel = "Đôi trung bình trên bàn có đôi";
+            }
+          } else {
+            tier = "WEAK_PAIR";
+            subLabel = "2 Đôi yếu / Đôi trên bàn";
+          }
+        } else if (cat === 1) {
+          const hit0 = boardRanks.includes(holeRanks[0]);
+          const hit1 = boardRanks.includes(holeRanks[1]);
+          if (pairedBoard && !isPocketPair && !hit0 && !hit1) {
+            // Pair is purely on board — Hero actually has High Card!
+            tier = draws.strongDraw ? "STRONG_DRAW" : (draws.hasGutshot && hasTwoOvercards ? "DRAW" : "AIR");
+            subLabel = draws.strongDraw ? draws.label : `Bài cao ${RANK_STR[holeRanks[0]]} (Đôi chỉ ở trên bàn)`;
+          } else if (isPocketPair) {
+            if (holeRanks[0] > topBoard) {
+              tier = (fourFlush || fourStraight) ? "MEDIUM" : "STRONG";
+              subLabel = `Overpair (${RANK_STR[holeRanks[0]]}${RANK_STR[holeRanks[0]]})`;
+            } else if (holeRanks[0] > secondBoard) {
+              tier = "MEDIUM";
+              subLabel = `Đôi trung bình (${RANK_STR[holeRanks[0]]}${RANK_STR[holeRanks[0]]})`;
+            } else {
+              tier = "WEAK_PAIR";
+              subLabel = `Đôi nhỏ dưới bài (${RANK_STR[holeRanks[0]]}${RANK_STR[holeRanks[0]]})`;
+            }
+          } else {
+            const pairedRank = hit0 ? holeRanks[0] : holeRanks[1];
+            const kicker = hit0 ? holeRanks[1] : holeRanks[0];
+            if (pairedRank === topBoard) {
+              if (kicker >= 11 || (topBoard === 14 && kicker >= 10)) {
+                tier = (fourFlush || fourStraight) ? "MEDIUM" : "STRONG";
+                subLabel = `Top Pair Kicker mạnh (${RANK_STR[pairedRank]}-${RANK_STR[kicker]})`;
+              } else {
+                tier = "MEDIUM";
+                subLabel = `Top Pair Kicker yếu (${RANK_STR[pairedRank]}-${RANK_STR[kicker]})`;
+              }
+            } else if (pairedRank === secondBoard) {
+              tier = "MEDIUM";
+              subLabel = "Đôi thứ 2 (Showdown TB)";
+            } else {
+              tier = "WEAK_PAIR";
+              subLabel = "Đôi đáy (Yếu)";
+            }
+          }
+        } else {
+          if (draws.strongDraw) {
+            tier = "STRONG_DRAW";
+            subLabel = draws.label;
+          } else if (draws.hasGutshot || (hasTwoOvercards && state.phase === "FLOP")) {
+            tier = "DRAW";
+            subLabel = draws.hasGutshot ? `${draws.label}${hasTwoOvercards ? " + 2 Overcards" : ""}` : `2 Overcards (${RANK_STR[holeRanks[0]]}-${RANK_STR[holeRanks[1]]})`;
+          } else {
+            tier = "AIR";
+            subLabel = `Mậu thầu (${RANK_STR[holeRanks[0]]} cao)`;
+          }
+        }
+
+        // Upgrade weak pair + strong draw into strong draw combo
+        if ((tier === "WEAK_PAIR" || tier === "MEDIUM") && draws.outs >= 9 && state.phase !== "RIVER") {
+          subLabel += ` + ${draws.label}`;
+          if (tier === "WEAK_PAIR") tier = "STRONG_DRAW";
+        }
+
+        if (fourFlush && cat < 5) dangerNote = "⚠️ Bàn 4 lá đồng chất (nguy cơ Thùng)";
+        else if (fourStraight && cat < 4) dangerNote = "⚠️ Bàn 4 lá sát sảnh (nguy cơ Sảnh)";
+        else if (pairedBoard && cat >= 4 && cat < 6) dangerNote = "⚠️ Bàn có đôi (nguy cơ Cù lũ)";
+
+        return { tier, subLabel, dangerNote, fourFlush, fourStraight, pairedBoard, hasOvercards: hasTwoOvercards, topBoard };
+      }
+
+      function analyzePostflopContext(hero) {
+        const n = state.players.length;
+        // Post-flop acting order starts at (dealerIdx + 1) % n and ends at dealerIdx
+        const postOrder = idx => (idx - (state.dealerIdx + 1) + n) % n;
+        const heroOrd = postOrder(0);
+        const activeOpps = getActivePlayers().filter(p => !p.isHuman);
+        const isIP = activeOpps.length > 0 && activeOpps.every(p => {
+          const idx = state.players.indexOf(p);
+          return heroOrd > postOrder(idx);
+        });
+        const isPFA = state.preflopAggressorId === hero.id;
+
+        const postEvents = state.handLog.filter(e => e.phase !== "PREFLOP" && e.actorId && e.actorId !== hero.id);
+        const villainBetStreets = new Set(
+          postEvents
+            .filter(e => e.actionType === "raise" || e.actionType === "allin")
+            .map(e => e.phase)
+        );
+        const barrels = villainBetStreets.size;
+
+        const streetEvents = state.handLog.filter(e => e.phase === state.phase && e.actorId);
+        const streetRaises = streetEvents.filter(e => e.actionType === "raise" || e.actionType === "allin");
+        const heroActedOnStreet = streetEvents.some(e => e.actorId === hero.id && (e.actionType === "raise" || e.actionType === "check"));
+        const facingRaiseOnStreet = heroActedOnStreet && streetRaises.some(e => e.actorId !== hero.id);
+
+        const lastAggEv = [...streetRaises].reverse().find(e => e.actorId !== hero.id)
+          || [...postEvents].reverse().find(e => e.actionType === "raise" || e.actionType === "allin");
+        const aggressor = lastAggEv ? state.players.find(p => p.id === lastAggEv.actorId) : (activeOpps[0] || null);
+        const toCall = Math.max(0, state.currentBet - hero.bet);
+        const potBeforeBet = Math.max(state.config.bb, state.pot - toCall);
+        const betPctPot = toCall > 0 ? toCall / potBeforeBet : 0;
+
+        let villainRead = "";
+        if (toCall > 0 && aggressor) {
+          const style = aggressor.profile ? aggressor.profile.style : "Pro";
+          if (facingRaiseOnStreet) {
+            villainRead = `${aggressor.name} (${style}) tố ngược lại → Range cực kỳ phân cực (Set/2 Đôi/Thùng hoặc Semi-bluff mạnh).`;
+          } else if (barrels >= 3) {
+            villainRead = `${aggressor.name} (${style}) bắn 3 vòng liên tiếp (Triple Barrel ${Math.round(betPctPot * 100)}% Pot) → Range phân cực Nuts hoặc Bluff lớn.`;
+          } else if (barrels === 2) {
+            villainRead = `${aggressor.name} (${style}) tiếp tục Double Barrel (${Math.round(betPctPot * 100)}% Pot) → Range đã thu hẹp mạnh (Top Pair+/Đợi mạnh).`;
+          } else if (betPctPot >= 0.85) {
+            villainRead = `${aggressor.name} (${style}) cược lớn ${Math.round(betPctPot * 100)}% Pot → Đang gây áp lực tối đa (Value mạnh hoặc Bluff phân cực).`;
+          } else if (betPctPot <= 0.4) {
+            villainRead = `${aggressor.name} (${style}) cược nhỏ ${Math.round(betPctPot * 100)}% Pot → Thường là Range C-Bet rộng hoặc cược thăm dò mỏng.`;
+          } else {
+            villainRead = `${aggressor.name} (${style}) cược chuẩn ${Math.round(betPctPot * 100)}% Pot → Range cân bằng gồm Value lẫn bán bluff.`;
+          }
+        } else if (activeOpps.length === 1) {
+          const v = activeOpps[0];
+          villainRead = `${v.name} (${v.profile.style}) đang Check/chờ hành động — Range bị giới hạn (Capped) nếu đã Check trước.`;
+        } else {
+          villainRead = `Pot nhiều nhà (${activeOpps.length + 1} người) → Cần bài mạnh hơn bình thường để Value Bet, hạn chế Bluff tay trắng.`;
+        }
+
+        return { isIP, isPFA, barrels, facingRaiseOnStreet, betPctPot, aggressor, villainRead, oppCount: activeOpps.length };
+      }
+
+      function computeRangeAdjustedEquity(rawEq, handClass, postCtx, toCall) {
+        if (state.phase === "PREFLOP") return rawEq;
+        if (toCall <= 0) return rawEq;
+
+        // Discount raw random-hand Monte Carlo equity when Villain is actively betting/raising
+        let discount = 0.06;
+        if (postCtx.barrels >= 2) discount += 0.08;
+        if (postCtx.barrels >= 3) discount += 0.07;
+        if (postCtx.facingRaiseOnStreet) discount += 0.14;
+        if (postCtx.betPctPot >= 0.85) discount += 0.07;
+        else if (postCtx.betPctPot <= 0.35) discount -= 0.03;
+
+        if (postCtx.aggressor && postCtx.aggressor.profile) {
+          if (postCtx.aggressor.profile.tightness >= 0.52) discount += 0.05;
+          else if (postCtx.aggressor.profile.bluffRate >= 0.28) discount -= 0.04;
+        }
+
+        // Hand-class calibration: weak pairs & air suffer most vs polarized pressure; nuts barely suffer
+        if (handClass.tier === "NUTS") discount = 0;
+        else if (handClass.tier === "MONSTER") discount *= 0.25;
+        else if (handClass.tier === "STRONG") discount *= 0.55;
+        else if (handClass.tier === "STRONG_DRAW") discount *= 0.35;
+        else if (handClass.tier === "WEAK_PAIR") discount += 0.10;
+        else if (handClass.tier === "AIR") discount += 0.16;
+
+        if (handClass.fourFlush || handClass.fourStraight) {
+          if (handClass.tier !== "NUTS" && handClass.tier !== "MONSTER") discount += 0.12;
+        }
+
+        return Math.max(0.04, Math.min(0.98, rawEq - Math.max(0, discount)));
+      }
+
       function computeLocalStepCoach() {
         const hero = state.players[0];
-        const eq = Math.round(state.heroEquity * 100);
+        const rawEq = state.heroEquity || 0.5;
         const toCall = Math.max(0, state.currentBet - hero.bet);
         const potOdds = toCall > 0 ? Math.round((toCall / (state.pot + toCall)) * 100) : 0;
-        const evEdge = eq - potOdds;
         const evalRes = evaluateBestHand([...hero.cards, ...state.community]);
         const oppCount = Math.max(1, getActivePlayers().length - 1);
         const posInfo = getHeroPositionInfo();
@@ -4558,106 +4997,592 @@
         const minTotal = Math.min(maxTotal, Math.max(state.config.bb, state.currentBet + state.minRaise));
         const canRaise = hero.stack > toCall;
         const clampRaise = v => Math.max(minTotal, Math.min(maxTotal, roundChip(v)));
+        const callAmt = Math.min(hero.stack, toCall);
+
+        /* ===================== PRE-FLOP WSOP GTO ENGINE ===================== */
+        if (state.phase === "PREFLOP") {
+          const pfHand = classifyPreflopHand(hero.cards);
+          const pfSpot = detectPreflopSpot(hero);
+          const pos = posInfo.label;
+          const isShort = pfSpot.effectiveBB <= 14;
+          const openSize = clampRaise(state.config.bb * (pos === "SB" ? 3.0 : 2.5));
+          const isoSize = clampRaise(state.config.bb * (3.2 + pfSpot.limpersCount));
+          const threeBetSize = clampRaise(Math.max(minTotal, state.currentBet * (posInfo.isLate ? 3.0 : 3.6)));
+          const fourBetSize = clampRaise(Math.max(minTotal, state.currentBet * 2.5));
+
+          let recAction = "fold";
+          let altAction = null;
+          let suggestRaise = openSize;
+          let concept = pfSpot.spotLabel;
+          let headline = "";
+          let foldNote = "";
+          let callNote = "";
+          let raiseNote = "";
+          let villainRead = "";
+          let reasoning = "";
+          let nextPlan = "";
+
+          if (pfSpot.spot === "BB_FREE") {
+            villainRead = "Mọi người chỉ Limp/Check tới BB → Range đối thủ bị giới hạn (ít có AA-JJ/AK).";
+            if (pfHand.tier <= 3 && canRaise) {
+              recAction = "raise";
+              altAction = "check";
+              suggestRaise = isoSize;
+              concept = "Iso-Raise trừng phạt Limp";
+              headline = `🔥 Khuyên: TỐ CÔ LẬP ~$${suggestRaise}`;
+              foldNote = "Tuyệt đối không bỏ khi được xem miễn phí";
+              callNote = "Xem miễn phí nhưng để nhiều nhà thấy Flop rẻ";
+              raiseNote = `Iso-Raise ~$${suggestRaise} thu giá trị & lọc bớt đối thủ`;
+              reasoning = `Bạn cầm ${pfHand.code} (${pfHand.group}) ở BB trước ${pfSpot.limpersCount} nhà Limp. Thay vì để cả bàn xem Flop miễn phí, hãy Tố cô lập ~$${suggestRaise} để chiếm thế chủ động (PFA) và lấy Value ngay.`;
+              nextPlan = "Nếu 1-2 nhà theo, C-bet 33–50% Pot trên mặt bài khô hoặc khi trúng bài.";
+            } else {
+              recAction = "check";
+              concept = "BB Check miễn phí";
+              headline = "🛡️ Khuyên: XEM BÀI (Check)";
+              foldNote = "Không bao giờ bỏ khi được xem miễn phí!";
+              callNote = `Xem Flop miễn phí với ${pfHand.code}`;
+              raiseNote = canRaise ? "Đừng bơm Pot OOP với bài chưa đủ mạnh" : "Không đủ chip";
+              reasoning = `${pfHand.code} (${pfHand.group}) không đủ khỏe để bơm Pot ở vị trí bất lợi (OOP). Check để xem 3 lá Flop hoàn toàn miễn phí — giữ Pot nhỏ cho tới khi trúng bài đẹp.`;
+              nextPlan = "Chỉ tiếp tục nếu trúng 2 đôi, Top Pair hoặc bài đợi mạnh trên Flop.";
+            }
+          } else if (pfSpot.spot === "RFI" || pfSpot.spot === "VS_LIMP") {
+            const canOpenByPos =
+              (pos === "UTG" && pfHand.tier <= 3) ||
+              (pos === "MP" && (pfHand.tier <= 3 || (pfHand.tier === 4 && (pfHand.isPair || pfHand.hi >= 13)))) ||
+              (pos === "CO" && pfHand.tier <= 4) ||
+              ((pos === "BTN" || pos === "BTN/SB" || pos === "SB") && pfHand.tier <= 5);
+
+            villainRead = pfSpot.spot === "VS_LIMP"
+              ? `Có ${pfSpot.limpersCount} nhà Limp (Range yếu/trung bình, hay bỏ trước cú tố chuẩn).`
+              : `Pot chưa ai mở — vị trí ${pos} quyết định độ rộng Range mở bài chuẩn WSOP.`;
+
+            if (canOpenByPos && canRaise) {
+              suggestRaise = isShort && pfHand.tier <= 3
+                ? maxTotal
+                : (pfSpot.spot === "VS_LIMP" ? isoSize : openSize);
+              recAction = "raise";
+              concept = isShort && pfHand.tier <= 3 ? "Short-Stack Push" : (pfSpot.spot === "VS_LIMP" ? "Iso-Raise" : `RFI • Vị trí ${pos}`);
+              headline = suggestRaise >= maxTotal
+                ? `💥 Khuyên: ALL-IN ($${maxTotal})`
+                : `🔥 Khuyên: MỞ POT ~$${suggestRaise}`;
+              foldNote = `Quá chặt — bỏ phí ${pfHand.code} ở ${pos}`;
+              callNote = "Limp là lỗi kinh điển — mất thế chủ động (PFA)";
+              raiseNote = suggestRaise >= maxTotal
+                ? `Push All-In (${pfSpot.effectiveBB}BB) tối đa Fold Equity`
+                : `Mở chuẩn ${Number((suggestRaise / state.config.bb).toFixed(1))}BB để cướp Blind & lấy thế PFA`;
+              reasoning = `Theo GTO 6-Max, ${pfHand.code} (${pfHand.group}) nằm chắc chắn trong Range mở Pot từ vị trí ${pos}. Chuẩn WSOP là Raise-or-Fold (tuyệt đối không Limp) để giành quyền C-Bet ở Flop và thu hẹp số đối thủ.`;
+              nextPlan = pfHand.tier <= 2
+                ? "Nếu bị 3-Bet, sẵn sàng 4-Bet lấy Value hoặc Call có vị trí."
+                : "Nếu bị 3-Bet lớn từ vị trí chặt, bình tĩnh bỏ bài; nếu được Call thì tận dụng vị trí C-Bet Flop.";
+            } else if (pfSpot.spot === "VS_LIMP" && pfHand.tier === 4 && posInfo.isLate && toCall <= state.config.bb) {
+              recAction = "call";
+              altAction = "raise";
+              concept = "Over-Limp IP (Implied Odds)";
+              headline = `✅ Khuyên: THEO RẺ ($${callAmt})`;
+              foldNote = "Hơi chặt với giá 1BB có vị trí";
+              callNote = `Theo rẻ $${callAmt} săn Sám/Thùng có vị trí`;
+              raiseNote = `Iso-Raise ~$${isoSize} cũng ổn nhưng tăng biến động`;
+              reasoning = `Cầm ${pfHand.code} (${pfHand.group}) ở vị trí cuối ${pos} với giá chỉ 1BB. Theo rẻ giúp tối ưu Implied Odds để ăn Pot lớn nếu nổ Sám hoặc Sảnh/Thùng trên Flop.`;
+              nextPlan = "Đánh nhanh nếu nổ bài lớn trên Flop; bỏ ngay nếu trượt mặt bài.";
+            } else {
+              recAction = "fold";
+              concept = `Kỷ luật vị trí ${pos}`;
+              headline = "🛑 Khuyên: BỎ BÀI (Fold)";
+              foldNote = `Chuẩn GTO — ${pfHand.code} ngoài Range mở từ ${pos}`;
+              callNote = "Limp bài yếu ở vị trí xấu sẽ mất tiền dài hạn";
+              raiseNote = "Mở bài quá rộng dễ bị 3-Bet hoặc đánh OOP cực khó";
+              reasoning = `${pfHand.code} (${pfHand.group}) quá yếu để mở Pot từ vị trí ${pos} (còn nhiều nhà phía sau chưa hành động). Tay chơi WSOP thắng lớn nhờ kỷ luật bỏ ngay các tay bài rác Pre-flop để bảo toàn stack.`;
+              nextPlan = "Chờ vị trí cuối bàn (CO/BTN) hoặc bài mạnh hơn để tấn công.";
+            }
+          } else if (pfSpot.spot === "VS_OPEN") {
+            const aggName = pfSpot.aggressor ? `${pfSpot.aggressor.name} (${pfSpot.aggPos})` : (pfSpot.aggPos || "Đối thủ");
+            villainRead = pfSpot.isTightAgg
+              ? `${aggName} mở ${pfSpot.openBB}BB từ vị trí chặt → Range rất khỏe (đôi trung-lớn, Broadway mạnh).`
+              : `${aggName} mở ${pfSpot.openBB}BB từ vị trí rộng → Range khá thoáng, có thể tấn công bằng 3-Bet.`;
+
+            const wants3BetVal = pfHand.tier === 1 || (pfHand.tier === 2 && (!pfSpot.isTightAgg || pfHand.code === "AKo" || pfHand.code === "JJ"));
+            const wants3BetBluff = pfHand.isWheelBlocker && posInfo.isLate && !pfSpot.isTightAgg && pfSpot.effectiveBB >= 25;
+            const wantsCall =
+              pfHand.tier <= 3 ||
+              (pfHand.tier === 4 && !pfHand.dominatedRisk && (posInfo.isLate || pos === "BB") && pfSpot.openBB <= 3.5) ||
+              (pfHand.tier === 4 && pfHand.isPair && pfSpot.effectiveBB >= 15 && pfSpot.openBB <= 3.5) ||
+              (pos === "BB" && pfHand.tier === 5 && pfSpot.openBB <= 2.8 && toCall <= state.config.bb * 2);
+
+            if ((wants3BetVal || wants3BetBluff) && canRaise) {
+              suggestRaise = isShort && wants3BetVal ? maxTotal : threeBetSize;
+              recAction = "raise";
+              altAction = wants3BetBluff || pfHand.tier === 2 ? "call" : null;
+              concept = wants3BetVal ? "3-Bet Value" : "3-Bet Bluff (Blocker Át)";
+              headline = suggestRaise >= maxTotal
+                ? `💥 Khuyên: 3-BET ALL-IN ($${maxTotal})`
+                : `🚀 Khuyên: 3-BET lên ~$${suggestRaise}`;
+              foldNote = "Bỏ mất cơ hội kiếm tiền lớn";
+              callNote = wants3BetVal ? "Call quá thụ động, để đối thủ thấy Flop rẻ" : `Call $${callAmt} cũng là phương án dự phòng tốt`;
+              raiseNote = wants3BetVal
+                ? `3-Bet Value ~$${suggestRaise} xây Pot & áp đảo Range`
+                : `3-Bet Bluff ~$${suggestRaise} nhờ chặn AA/AK`;
+              reasoning = wants3BetVal
+                ? `${pfHand.code} (${pfHand.group}) áp đảo hoàn toàn Range mở của ${aggName}. Hãy 3-Bet lên ~$${suggestRaise} để thu giá trị tối đa ngay Pre-flop và giành thế chủ động (PFA).`
+                : `${pfHand.code} là tay bài 3-Bet Bluff kinh điển của giới WSOP: chặn các tổ hợp AA/AK của ${aggName}, lại có cửa Thùng Át nếu bị Call.`;
+              nextPlan = wants3BetVal
+                ? "Sẵn sàng đi hết chip nếu đối thủ 4-Bet (với AA/KK/QQ/AK)."
+                : "Nếu bị 4-Bet thì bỏ bài gọn gàng; nếu bị Call thì C-Bet nhẹ 33% ở các Flop thuận lợi.";
+            } else if (wantsCall) {
+              recAction = "call";
+              altAction = (pfHand.tier <= 3 && posInfo.isLate && canRaise) ? "raise" : null;
+              concept = pos === "BB" ? "Thủ BB (BB Defense)" : (pfHand.isPair ? "Call săn Sám (Set-Mine)" : "Flat Call có vị trí");
+              headline = `✅ Khuyên: THEO ($${callAmt})`;
+              foldNote = pos === "BB" ? "Quá chặt — Pot Odds ở BB đang rất tốt" : `Bỏ phí ${pfHand.code} có khả năng đánh Post-flop tốt`;
+              callNote = `Theo $${callAmt} (${potOdds}% Pot Odds) giữ Range yếu của đối thủ`;
+              raiseNote = canRaise ? "3-Bet dễ khiến đối thủ chỉ giữ bài đè bạn" : "All-In nếu theo";
+              reasoning = `Cầm ${pfHand.code} (${pfHand.group}) ở ${pos} trước cú mở ${pfSpot.openBB}BB của ${aggName}. Theo $${callAmt} tối ưu hơn 3-Bet vì bạn ${pos === "BB" ? "được giá Pot Odds rẻ ở BB" : "có lợi thế vị trí & Implied Odds cao"} mà không làm phình Pot quá sớm.`;
+              nextPlan = pfHand.isPair && pfHand.hi <= 8
+                ? "Săn Bộ ba (Set) trên Flop — nếu trượt và mặt bài toàn lá lớn thì bỏ kỷ luật."
+                : "Tận dụng lợi thế vị trí để kiểm soát Pot hoặc Float khi đối thủ C-Bet yếu.";
+            } else {
+              recAction = "fold";
+              concept = pfHand.dominatedRisk ? "Tránh bị đè Kicker" : "Fold kỷ luật vs Open";
+              headline = "🛑 Khuyên: BỎ BÀI (Fold)";
+              foldNote = pfHand.dominatedRisk
+                ? `Tránh bẫy Reverse Implied Odds với ${pfHand.code}`
+                : `Kỷ luật cắt lỗ trước Range mạnh của ${aggName}`;
+              callNote = `Theo $${callAmt} rất dễ thua Pot lớn khi trúng 1 đôi Kicker yếu`;
+              raiseNote = "3-Bet tay bài này thiếu Blocker & dễ bị 4-Bet đuổi";
+              reasoning = pfHand.dominatedRisk
+                ? `Cạm bẫy kinh điển: ${pfHand.code} trông có vẻ đẹp nhưng rất dễ bị đè (Dominated) bởi Range mở từ ${pfSpot.aggPos || "đối thủ"} (AK/AQ/KQ/AJ). Bỏ bài ở ${pos} giúp bạn tiết kiệm rất nhiều chip.`
+                : `${pfHand.code} (${pfHand.group}) không đủ Equity lẫn khả năng đánh Post-flop trước cú mở ${pfSpot.openBB}BB của ${aggName}. Hãy Fold gọn để chờ Spot ngon hơn.`;
+              nextPlan = "Tiết kiệm stack cho các tình huống có vị trí hoặc bài trội hơn.";
+            }
+          } else {
+            // VS_3BET or VS_4BET_PLUS
+            const aggName = pfSpot.aggressor ? `${pfSpot.aggressor.name} (${pfSpot.aggPos})` : "Đối thủ";
+            villainRead = pfSpot.spot === "VS_4BET_PLUS"
+              ? `${aggName} đã 4-Bet/All-In → Range siêu hẹp (chủ yếu AA, KK, QQ, AK).`
+              : `${aggName} 3-Bet lên ${pfSpot.openBB}BB → Range rất mạnh (QQ+, AK, AQ, đôi lớn + ít Bluff).`;
+
+            const isMonster = pfHand.tier === 1;
+            const is4BetSpot = pfSpot.spot === "VS_3BET" && isMonster;
+            const isCall3Bet = pfSpot.spot === "VS_3BET" && (
+              pfHand.tier === 2 ||
+              (pfHand.tier === 3 && posInfo.isLate && pfSpot.openBB <= 11 && pfHand.isSuited) ||
+              (pfHand.isPair && pfHand.hi >= 8 && pfSpot.effectiveBB >= 30 && pfSpot.openBB <= 10)
+            );
+            const isCall4Bet = pfSpot.spot === "VS_4BET_PLUS" && (pfHand.code === "AA" || pfHand.code === "KK" || (pfHand.code === "QQ" && pfSpot.effectiveBB <= 45) || (pfHand.code === "AKs" && pfSpot.effectiveBB <= 45));
+
+            if (is4BetSpot && canRaise) {
+              suggestRaise = pfSpot.effectiveBB <= 35 ? maxTotal : fourBetSize;
+              recAction = "raise";
+              altAction = pfHand.code === "QQ" || pfHand.code === "AKs" ? "call" : null;
+              concept = "4-Bet Value / Stack-Off";
+              headline = suggestRaise >= maxTotal ? `💥 Khuyên: 4-BET ALL-IN ($${maxTotal})` : `🚀 Khuyên: 4-BET lên ~$${suggestRaise}`;
+              foldNote = "Tuyệt đối không bỏ Siêu bài!";
+              callNote = "Call để giăng bẫy ổn nhưng 4-Bet ăn Value dày hơn";
+              raiseNote = `4-Bet ~$${suggestRaise} trừng phạt cú 3-Bet`;
+              reasoning = `Bạn đang cầm Siêu bài ${pfHand.code} trước cú 3-Bet của ${aggName}. Đừng ngại giao tranh: 4-Bet lên ~$${suggestRaise} để xây Pot khổng lồ và sẵn sàng All-In ngay Pre-flop.`;
+              nextPlan = "Gọi tất tay (Call Jam) nếu đối thủ 5-Bet All-In.";
+            } else if (isCall4Bet) {
+              recAction = (pfHand.code === "AA" || pfHand.code === "KK") && canRaise ? "raise" : "call";
+              suggestRaise = maxTotal;
+              concept = recAction === "raise" ? "5-Bet All-In Nuts" : "Call 4-Bet Premium";
+              headline = recAction === "raise" ? `💥 Khuyên: ALL-IN ($${maxTotal})` : `✅ Khuyên: THEO ($${callAmt})`;
+              foldNote = "Không thể bỏ tay bài top đầu này";
+              callNote = `Theo $${callAmt} với Equity rất cao`;
+              raiseNote = canRaise ? `Đẩy All-In $${maxTotal} tối đa hóa Value` : "Đã tối đa chip";
+              reasoning = `Trước cú 4-Bet mạnh của ${aggName}, chỉ nhóm siêu bài mới đủ sức đối đầu — và ${pfHand.code} chính là tay bài bạn mong chờ. Đưa hết giá trị vào giữa bàn!`;
+              nextPlan = "Giữ vững tâm lý dù Flop ra thế nào với SPR cực thấp.";
+            } else if (isCall3Bet) {
+              recAction = "call";
+              concept = "Phòng thủ 3-Bet (Call)";
+              headline = `✅ Khuyên: THEO 3-BET ($${callAmt})`;
+              foldNote = `Hơi nhát — ${pfHand.code} đủ mạnh để thủ 3-Bet`;
+              callNote = `Theo $${callAmt} giữ lại các cú 3-Bet Bluff của đối thủ`;
+              raiseNote = "4-Bet sẽ biến bài tốt thành Bluff (chỉ bị bài mạnh hơn theo)";
+              reasoning = `${pfHand.code} (${pfHand.group}) quá mạnh để bỏ nhưng chưa đủ mạnh để 4-Bet đối đầu trực diện Range 3-Bet của ${aggName}. Theo $${callAmt} để đánh Post-flop với SPR thấp là chuẩn GTO.`;
+              nextPlan = "Trên Flop nếu ra Top Pair / Overpair với SPR thấp, sẵn sàng Call/Commit stack.";
+            } else {
+              recAction = "fold";
+              concept = "Bỏ bài kỷ luật vs 3-Bet/4-Bet";
+              headline = "🛑 Khuyên: BỎ BÀI (Fold)";
+              foldNote = `Quyết định chuẩn WSOP — tránh đốt stack với ${pfHand.code}`;
+              callNote = `Theo $${callAmt} vào Pot 3-Bet/4-Bet với bài bị đè là lỗi lỗ nặng`;
+              raiseNote = "Đấu tố tiếp lúc này là tự sát chip";
+              reasoning = `${pfHand.code} bị Range ${pfSpot.spot === "VS_4BET_PLUS" ? "4-Bet" : "3-Bet"} của ${aggName} áp đảo hoàn toàn. Nhiều người chơi nghiệp dư mất nửa stack vì cố Call 3-Bet bằng bài trung bình — hãy bỏ bài kỷ luật ngay!`;
+              nextPlan = "Giữ stack khỏe mạnh để khai thác lại đối thủ ở những ván sau.";
+            }
+          }
+
+          const eqPct = Math.round(rawEq * 100);
+          return {
+            recAction,
+            altAction,
+            suggestRaise,
+            concept,
+            headline,
+            foldNote,
+            callNote,
+            raiseNote,
+            villainRead,
+            reasoning,
+            nextPlan,
+            meta: {
+              eq: eqPct,
+              rangeEq: eqPct,
+              toCall,
+              potOdds,
+              evEdge: eqPct - potOdds,
+              spr,
+              mdfPct,
+              posInfo,
+              isIP: posInfo.isLate,
+              isPFA: state.preflopAggressorId === hero.id,
+              texture,
+              draws,
+              blockers,
+              evalRes,
+              oppCount,
+              canRaise,
+              minTotal,
+              maxTotal,
+              handClassLabel: `${pfHand.code} • ${pfHand.group}`,
+              spotLabel: pfSpot.spotLabel,
+              dangerNote: pfSpot.spot === "VS_3BET" || pfSpot.spot === "VS_4BET_PLUS" ? `⚠️ ${pfSpot.spotLabel}` : "",
+              effectiveBB: pfSpot.effectiveBB
+            }
+          };
+        }
+
+        /* ===================== POST-FLOP WSOP GTO + EXPLOITATIVE ENGINE ===================== */
+        const handClass = classifyPostflopHand(hero.cards, state.community, evalRes, texture, draws);
+        const postCtx = analyzePostflopContext(hero);
+        const rangeEqFloat = computeRangeAdjustedEquity(rawEq, handClass, postCtx, toCall);
+        const eq = Math.round(rangeEqFloat * 100);
+        const rawEqPct = Math.round(rawEq * 100);
+        const evEdge = eq - potOdds;
+        const drawOddsPct = state.phase === "FLOP" ? Math.min(54, draws.outs * 4) : state.phase === "TURN" ? Math.min(35, draws.outs * 2.2) : 0;
 
         let recAction = "check";
+        let altAction = null;
         let suggestRaise = minTotal;
+        let concept = "";
         let headline = "";
         let foldNote = "";
         let callNote = "";
         let raiseNote = "";
         let reasoning = "";
+        let nextPlan = "";
+        const villainRead = postCtx.villainRead;
 
+        /* ---------- POST-FLOP BRANCH A: CHECKED TO HERO (toCall === 0) ---------- */
         if (toCall === 0) {
-          foldNote = "Không nên bỏ (xem miễn phí)";
-          if (eq >= 64 && canRaise) {
-            const mult = texture.wetness >= 0.55 ? 0.72 : (spr <= 2.5 ? 0.8 : 0.58);
-            suggestRaise = clampRaise(Math.max(state.config.bb * 2.5, state.pot * mult));
-            recAction = "raise";
-            headline = `🔥 Khuyên: CƯỢC ~$${suggestRaise}`;
-            callNote = "Dễ bỏ lỡ giá trị & cho đối thủ rút bài rẻ";
-            raiseNote = `Value Bet ~$${suggestRaise} (${Math.round(mult * 100)}% Pot)`;
-            reasoning = `Tay bài "${evalRes.label}" có tỉ lệ thắng ${eq}% trước ${oppCount} đối thủ ở vị trí ${posInfo.label}. Mặt bài "${texture.label}" (SPR ${spr}) — hãy Cược giá trị ~$${suggestRaise} để xây Pot và bảo vệ bài trước các cửa đợi.`;
-          } else if (draws.strongDraw && state.phase !== "RIVER" && canRaise && posInfo.isLate) {
-            suggestRaise = clampRaise(Math.max(state.config.bb * 2, state.pot * 0.55));
-            recAction = "raise";
-            headline = `⚡ Khuyên: BÁN BLUFF ~$${suggestRaise}`;
-            callNote = `Xem miễn phí để rút ${draws.outs} outs`;
-            raiseNote = `Semi-bluff ~$${suggestRaise} tạo áp lực Fold Equity`;
-            reasoning = `Bạn có ${draws.label} (~${eq}% thắng) cùng lợi thế vị trí ${posInfo.label}. Cược bán bluff ~$${suggestRaise} giúp bạn có 2 đường thắng: ép đối thủ bỏ bài ngay hoặc nổ bài lớn ở vòng sau.`;
-          } else if (eq >= 44) {
-            recAction = "check";
-            suggestRaise = clampRaise(Math.max(state.config.bb * 2, state.pot * 0.35));
-            headline = "⚖️ Khuyên: XEM BÀI (Check)";
-            callNote = "Kiểm soát Pot (Pot Control) an toàn";
-            raiseNote = canRaise ? `Cược nhỏ ~$${suggestRaise} nếu muốn thăm dò` : "Không đủ chip để cược";
-            reasoning = `Tỉ lệ thắng ${eq}% (${evalRes.label}) thuộc nhóm trung bình khá trên mặt bài "${texture.label}". Check để kiểm soát kích thước Pot và giữ các bài yếu hơn của đối thủ tự bluff.`;
-          } else if (state.phase === "RIVER" && blockers.nutFlushBlocker && canRaise && oppCount === 1) {
-            suggestRaise = clampRaise(state.pot * 0.75);
-            recAction = "raise";
-            headline = `🎭 Khuyên: BLUFF CHẶN BÀI ~$${suggestRaise}`;
-            callNote = `Check gần như chắc chắn thua (${eq}%)`;
-            raiseNote = `Bluff ~$${suggestRaise} nhờ ${blockers.label}`;
-            reasoning = `Ở River bài bạn yếu (${eq}%) nhưng sở hữu ${blockers.label} — giảm mạnh xác suất đối thủ cầm bài mạnh nhất. Nếu đọc đối thủ hay bỏ bài trước áp lực lớn, Bluff ~$${suggestRaise} là nước đi chuẩn Pro.`;
+          foldNote = "Không bao giờ bỏ khi được Xem miễn phí";
+
+          if (handClass.tier === "NUTS" || handClass.tier === "MONSTER") {
+            const isRiver = state.phase === "RIVER";
+            const betMult = isRiver
+              ? (handClass.tier === "NUTS" ? 1.05 : 0.72)
+              : (texture.wetness >= 0.55 ? 0.72 : (spr <= 2.2 ? 0.8 : 0.45));
+            suggestRaise = canRaise ? clampRaise(Math.max(state.config.bb * 2, state.pot * betMult)) : minTotal;
+            recAction = canRaise ? "raise" : "check";
+            altAction = !isRiver && texture.wetness < 0.28 && postCtx.oppCount === 1 ? "check" : null;
+            concept = isRiver && handClass.tier === "NUTS"
+              ? "Over-Bet Value (Nuts)"
+              : (texture.wetness >= 0.55 ? "Value Bet & Bảo vệ" : "Value Bet tối đa");
+            headline = canRaise ? `🔥 Khuyên: CƯỢC VALUE ~$${suggestRaise}` : "⚖️ Khuyên: XEM BÀI";
+            callNote = isRiver ? "Bỏ lỡ rất nhiều Value ở vòng cuối!" : "Slow-play chỉ ổn trên bàn cực khô, dễ cho rút bài miễn phí";
+            raiseNote = `Cược ~$${suggestRaise} (${Math.round(betMult * 100)}% Pot) tối đa hóa lợi nhuận`;
+            reasoning = `Bạn đang nắm "${handClass.subLabel}" (${postCtx.isIP ? "có vị trí IP" : "OOP"}, SPR ${spr}). ${isRiver ? "Đây là vòng cuối — hãy cược lớn để bắt các bài trung bình/mạnh của đối thủ trả tiền." : `Mặt bài "${texture.label}" — cược ~$${suggestRaise} vừa xây Pot lớn vừa tính phí các bài đợi Thùng/Sảnh.`}`;
+            nextPlan = isRiver
+              ? "Nếu đối thủ tố ngược lại, tự tin đi hết chip với bài Monster/Nuts!"
+              : "Tiếp tục Value Bet ở vòng sau và sẵn sàng commit stack khi SPR thấp.";
+          } else if (handClass.tier === "STRONG") {
+            const isRiver = state.phase === "RIVER";
+            const betMult = isRiver ? 0.48 : (texture.wetness >= 0.55 ? 0.68 : 0.45);
+            suggestRaise = canRaise ? clampRaise(Math.max(state.config.bb * 2, state.pot * betMult)) : minTotal;
+            recAction = canRaise ? "raise" : "check";
+            altAction = isRiver ? "check" : null;
+            concept = isRiver ? "Thin Value Bet River" : (texture.wetness >= 0.55 ? "Cược bảo vệ (Protection)" : "Value Bet chuẩn");
+            headline = canRaise ? `🔥 Khuyên: CƯỢC ~$${suggestRaise}` : "⚖️ Khuyên: XEM BÀI";
+            callNote = isRiver ? "Check an toàn nhưng bỏ lỡ Value từ đôi yếu hơn" : "Cho đối thủ rút bài đợi miễn phí";
+            raiseNote = `Cược ~$${suggestRaise} (${Math.round(betMult * 100)}% Pot) lấy Value từ đôi nhỏ & bài đợi`;
+            reasoning = `Với "${handClass.subLabel}" trên mặt bài "${texture.label}" (${postCtx.isIP ? "IP" : "OOP"}), bạn đang dẫn trước phần lớn Range của đối thủ. Cỡ cược ~${Math.round(betMult * 100)}% Pot giúp lấy giá trị từ các đôi yếu hơn và bảo vệ bài hiệu quả.`;
+            nextPlan = isRiver
+              ? "Nếu bị đối thủ tố ngược ở River, cân nhắc bỏ bài vì Range Raise River rất nặng Value."
+              : "Giảm tốc (Check) nếu Turn/River ra lá hoàn thành Thùng/Sảnh nguy hiểm.";
+          } else if (handClass.tier === "STRONG_DRAW") {
+            const shouldSemiBluff = canRaise && state.phase !== "RIVER" && (postCtx.isPFA || postCtx.isIP || draws.outs >= 12);
+            if (shouldSemiBluff) {
+              suggestRaise = clampRaise(Math.max(state.config.bb * 2, state.pot * 0.6));
+              recAction = "raise";
+              altAction = "check";
+              concept = `Semi-Bluff (${draws.outs} Outs)`;
+              headline = `⚡ Khuyên: BÁN BLUFF ~$${suggestRaise}`;
+              callNote = `Check nhận lá miễn phí (~${Math.round(drawOddsPct)}% nổ bài)`;
+              raiseNote = `Cược ~$${suggestRaise} kết hợp Fold Equity + ${draws.outs} Outs`;
+              reasoning = `Bạn có ${handClass.subLabel} (~${Math.round(drawOddsPct)}% cơ hội hoàn thiện bài lớn). Chuẩn WSOP ở vị trí ${postCtx.isIP ? "IP" : "chủ động PFA"} là Semi-Bluff ~$${suggestRaise}: thắng ngay nếu đối thủ bỏ bài, hoặc nổ bài cực lớn nếu bị Call.`;
+              nextPlan = "Nếu bị Call và nổ Thùng/Sảnh ở vòng sau → Value Bet mạnh; nếu trượt → cân nhắc Check miễn phí.";
+            } else {
+              recAction = "check";
+              altAction = canRaise ? "raise" : null;
+              concept = `Lấy bài miễn phí (${draws.outs} Outs)`;
+              headline = "🛡️ Khuyên: XEM BÀI (Check)";
+              callNote = `Xem lá sau miễn phí với ${draws.outs} Outs`;
+              raiseNote = canRaise ? "Semi-bluff OOP vào nhiều nhà hơi rủi ro" : "Không đủ chip";
+              reasoning = `Bạn đang cầm ${handClass.subLabel} ở thế ${postCtx.oppCount > 1 ? "nhiều đối thủ" : "bất lợi vị trí OOP"}. Check giúp bạn xem vòng tiếp theo miễn phí mà không lo bị Check-Raise ép bỏ bài đợi đẹp.`;
+              nextPlan = "Nếu đối thủ cược nhỏ-vừa, tính Pot Odds + Implied Odds để Call hoặc Check-Raise.";
+            }
+          } else if (handClass.tier === "MEDIUM") {
+            const dryCbetSpot = state.phase === "FLOP" && postCtx.isPFA && postCtx.oppCount === 1 && texture.wetness < 0.35 && !handClass.dangerNote && canRaise;
+            if (dryCbetSpot) {
+              suggestRaise = clampRaise(Math.max(state.config.bb, state.pot * 0.33));
+              recAction = "raise";
+              altAction = "check";
+              concept = "Range C-Bet 33% (Mặt khô)";
+              headline = `🎯 Khuyên: C-BET NHỎ ~$${suggestRaise}`;
+              callNote = "Check kiểm soát Pot cũng là lựa chọn GTO tốt";
+              raiseNote = `C-Bet 33% Pot (~$${suggestRaise}) khai thác lợi thế Range`;
+              reasoning = `Bạn là người tố Pre-flop (PFA) trên mặt bài khô "${texture.label}" với "${handClass.subLabel}". C-Bet nhỏ 33% Pot tận dụng Range Advantage để ép các bài Overcards của đối thủ bỏ cuộc và lấy Value mỏng.`;
+              nextPlan = "Nếu bị Call, ưu tiên Check kiểm soát Pot (Pot Control) ở Turn.";
+            } else {
+              recAction = "check";
+              altAction = null;
+              concept = "Kiểm soát Pot (Pot Control)";
+              headline = "⚖️ Khuyên: XEM BÀI (Check)";
+              callNote = `Giữ Pot nhỏ với "${handClass.subLabel}"`;
+              raiseNote = canRaise ? "Cược lúc này tự cô lập trước bài mạnh hơn (chỉ bài mạnh mới theo)" : "Không đủ chip";
+              reasoning = `"${handClass.subLabel}" là nhóm bài có giá trị Showdown trung bình${handClass.dangerNote ? ` (${handClass.dangerNote})` : ""}. Tay chơi Pro không bơm Pot với bài trung bình — hãy Check để kiểm soát Pot và cho đối thủ cơ hội tự Bluff.`;
+              nextPlan = "Sẵn sàng Call 1 vòng cược vừa phải (Bluff-Catch) nếu đối thủ cược sau đó.";
+            }
           } else {
-            recAction = "check";
-            headline = "🛡️ Khuyên: XEM BÀI (Check)";
-            callNote = "Xem lá tiếp theo miễn phí (0 rủi ro)";
-            raiseNote = canRaise ? "Cược lúc này dễ bị đối thủ Pro call/raise lại" : "Không đủ chip";
-            reasoning = `Tỉ lệ thắng chỉ ${eq}% (${evalRes.label}) và chưa có cửa đợi đủ mạnh. Hãy Check lấy bài miễn phí — tuyệt đối không tự đốt chip khi không có lợi thế Equity hay Blocker.`;
+            // WEAK_PAIR, DRAW, or AIR when checked to Hero
+            const canRangeCbet = state.phase === "FLOP" && postCtx.isPFA && postCtx.oppCount === 1 && texture.wetness < 0.35 && (handClass.topBoard >= 12 || texture.isPaired) && canRaise;
+            const canRiverBlockerBluff = state.phase === "RIVER" && postCtx.oppCount === 1 && blockers.nutFlushBlocker && canRaise && handClass.tier === "AIR";
+
+            if (canRangeCbet) {
+              suggestRaise = clampRaise(Math.max(state.config.bb, state.pot * 0.33));
+              recAction = "raise";
+              altAction = "check";
+              concept = "Range C-Bet 33% (PFA)";
+              headline = `🎯 Khuyên: C-BET NHỎ ~$${suggestRaise}`;
+              callNote = "Check bỏ cuộc sớm, nhường thế chủ động";
+              raiseNote = `C-Bet 33% (~$${suggestRaise}) cướp Pot ngay trên mặt bài khô`;
+              reasoning = `Dù mới có "${handClass.subLabel}", bạn là PFA trên mặt bài khô có lá cao (${texture.label}) — Range của bạn mạnh hơn đối thủ rất nhiều. C-Bet nhỏ 1/3 Pot chỉ cần đối thủ bỏ bài >25% số lần là đã có lời (+EV)!`;
+              nextPlan = "Nếu bị Call, dừng Bluff ở Turn trừ khi cải thiện bài hoặc ra lá hù dọa (Scare Card) cực đẹp.";
+            } else if (canRiverBlockerBluff) {
+              suggestRaise = clampRaise(state.pot * 0.85);
+              recAction = "raise";
+              altAction = "check";
+              concept = "River Blocker Bluff";
+              headline = `🎭 Khuyên: BLUFF CHẶN BÀI ~$${suggestRaise}`;
+              callNote = "Check chắc chắn thua ở Showdown (0% giá trị)";
+              raiseNote = `Bluff phân cực ~$${suggestRaise} nhờ ${blockers.label}`;
+              reasoning = `Ở River bạn không có giá trị Showdown nhưng lại cầm ${blockers.label} — loại bỏ nhiều tổ hợp Thùng lớn khỏi tay đối thủ. Cược lớn ~85% Pot gây áp lực tối đa lên các bài 1-2 đôi của đối thủ.`;
+              nextPlan = "Nếu bị đối thủ tố ngược lại, bỏ bài ngay lập tức.";
+            } else {
+              recAction = "check";
+              concept = "Check an toàn (Bảo toàn chip)";
+              headline = "🛡️ Khuyên: XEM BÀI (Check)";
+              callNote = "Xem lá tiếp theo miễn phí, không đốt chip";
+              raiseNote = canRaise ? "Bluff vào nhiều nhà / mặt bài ướt rất dễ bị bắt bài" : "Không đủ chip";
+              reasoning = `Với "${handClass.subLabel}" trên mặt bài "${texture.label}", bạn không có đủ lợi thế Range hay Blocker để Bluff sinh lời. Check lấy bài miễn phí là lựa chọn kỷ luật chuẩn WSOP.`;
+              nextPlan = "Bỏ bài gọn nếu đối thủ cược lớn, trừ khi vòng sau cải thiện mạnh.";
+            }
           }
-        } else {
-          if (eq >= 68 && canRaise) {
-            const mult = state.phase === "PREFLOP" ? 3.0 : (texture.wetness >= 0.55 ? 0.75 : 0.6);
-            suggestRaise = state.phase === "PREFLOP"
-              ? clampRaise(Math.max(minTotal, state.currentBet * mult))
-              : clampRaise(Math.max(minTotal, state.currentBet + state.pot * mult));
-            recAction = "raise";
-            headline = `🚀 Khuyên: TỐ lên ~$${suggestRaise}`;
-            foldNote = "Sai lầm lớn — bỏ mất tay bài rất mạnh";
-            callNote = `Theo $${toCall} ổn nhưng chậm xây Pot`;
-            raiseNote = `Tố giá trị lên ~$${suggestRaise} (+${evEdge}% EV)`;
-            reasoning = `Tỉ lệ thắng ${eq}% vượt trội hoàn toàn Pot Odds ${potOdds}% (+${evEdge}% EV) với "${evalRes.label}". Hãy Tố lên ~$${suggestRaise} để thu giá trị tối đa trước đối thủ Pro và tính phí các bài đợi.`;
-          } else if (evEdge >= 4 || (draws.strongDraw && state.phase !== "RIVER" && evEdge >= -6)) {
-            recAction = "call";
-            const callAmt = Math.min(hero.stack, toCall);
-            headline = `✅ Khuyên: THEO ($${callAmt})`;
-            foldNote = "Bỏ lỡ tình huống có lời (+EV)";
-            callNote = draws.strongDraw && evEdge < 4
-              ? `Implied Odds tốt (${draws.outs} outs)`
-              : `+EV (${eq}% thắng > ${potOdds}% Pot Odds)`;
-            raiseNote = canRaise
-              ? (draws.strongDraw ? `Tố bán bluff ~$${clampRaise(state.currentBet * 2.4)} (rủi ro cao hơn)` : "Tố sẽ tự cô lập trước bài mạnh hơn")
-              : "All-in nếu theo";
-            reasoning = draws.strongDraw && evEdge < 4
-              ? `Pot Odds ${potOdds}% hơi sát Equity ${eq}%, nhưng bạn đang có ${draws.label} với Implied Odds cao (SPR ${spr}). Theo $${callAmt} để xem vòng tiếp theo là phương án tối ưu.`
-              : `Toán học ủng hộ rõ ràng (+${evEdge}% EV): cần thắng ${potOdds}% để hòa vốn trong khi Equity thực tế đạt ${eq}% (${evalRes.label}). Theo $${callAmt} là nước đi chuẩn và bảo vệ ngưỡng MDF ${mdfPct}%.`;
-          } else if (evEdge >= -5 && state.phase !== "RIVER" && (posInfo.isLate || blockers.highPairBlocker)) {
-            recAction = "call";
-            const callAmt = Math.min(hero.stack, toCall);
-            headline = `⚖️ Khuyên: THEO mỏng ($${callAmt})`;
-            foldNote = "An toàn nếu đối thủ chơi quá chặt";
-            callNote = `Sát Pot Odds (${eq}% vs ${potOdds}%), có vị trí`;
-            raiseNote = canRaise ? "Không nên Tố khi Equity chưa vượt trội" : "Không đủ chip";
-            reasoning = `Tỉ lệ thắng ${eq}% sát ngưỡng Pot Odds ${potOdds}% (${evEdge}%). Nhờ lợi thế vị trí ${posInfo.label} (SPR ${spr}), bạn có thể Theo $${callAmt} để khai thác vòng sau nếu đối thủ chững lại.`;
+        }
+        /* ---------- POST-FLOP BRANCH B: FACING BET / RAISE (toCall > 0) ---------- */
+        else {
+          if (handClass.tier === "NUTS" || handClass.tier === "MONSTER") {
+            const wantsValueRaise = canRaise && (
+              texture.wetness >= 0.45 ||
+              state.phase === "RIVER" ||
+              spr <= 2.8 ||
+              postCtx.facingRaiseOnStreet
+            );
+            if (wantsValueRaise) {
+              suggestRaise = spr <= 2.5
+                ? maxTotal
+                : clampRaise(Math.max(minTotal, state.currentBet * 2.7));
+              recAction = "raise";
+              altAction = "call";
+              concept = spr <= 2.5 ? "Low-SPR Stack-Off" : "Value Raise / Check-Raise";
+              headline = suggestRaise >= maxTotal ? `💥 Khuyên: ALL-IN ($${maxTotal})` : `🚀 Khuyên: TỐ VALUE lên ~$${suggestRaise}`;
+              foldNote = "Sai lầm nghiêm trọng — bỏ bài cực mạnh!";
+              callNote = `Theo $${callAmt} để bẫy cũng ổn nhưng dễ mất Value`;
+              raiseNote = suggestRaise >= maxTotal ? `Đẩy All-In $${maxTotal} khi SPR thấp (${spr})` : `Tố lên ~$${suggestRaise} thu giá trị tối đa`;
+              reasoning = `Bạn cầm "${handClass.subLabel}" (Range Equity ~${eq}% vs Pot Odds ${potOdds}%). ${spr <= 2.5 ? `SPR chỉ còn ${spr} — hãy đưa toàn bộ stack vào giữa bàn ngay!` : `Hãy Tố lên ~$${suggestRaise} để lấy Value tối đa và tính phí các bài đợi của đối thủ.`}`;
+              nextPlan = "Sẵn sàng Call nếu đối thủ All-In ngược lại.";
+            } else {
+              recAction = "call";
+              altAction = canRaise ? "raise" : null;
+              concept = "Slow-Play Bẫy IP (Mặt khô)";
+              headline = `✅ Khuyên: THEO GIĂNG BẪY ($${callAmt})`;
+              foldNote = "Tuyệt đối không bỏ bài Monster!";
+              callNote = `Theo $${callAmt} giữ lại toàn bộ Bluff của đối thủ`;
+              raiseNote = canRaise ? `Tố ngay ~$${clampRaise(state.currentBet * 2.6)} cũng rất tốt` : "All-In nếu theo";
+              reasoning = `Với "${handClass.subLabel}" trên mặt bài rất khô (${texture.label}), tố sớm có thể làm đối thủ sợ và bỏ hết các bài Bluff. Theo $${callAmt} để giăng bẫy cho đối thủ tiếp tục bắn ở Turn/River.`;
+              nextPlan = "Tăng tốc Value Bet / Raise ở Turn hoặc River để thu trọn Pot.";
+            }
+          } else if (handClass.tier === "STRONG") {
+            const facingDangerOverbet = (handClass.fourFlush || handClass.fourStraight) && postCtx.betPctPot >= 0.75;
+            const wantsRaise = canRaise && !facingDangerOverbet && !postCtx.facingRaiseOnStreet && state.phase !== "RIVER" && texture.wetness >= 0.55 && postCtx.betPctPot <= 0.55;
+
+            if (wantsRaise) {
+              suggestRaise = clampRaise(Math.max(minTotal, state.currentBet * 2.6));
+              recAction = "raise";
+              altAction = "call";
+              concept = "Raise Value & Bảo vệ";
+              headline = `🚀 Khuyên: TỐ lên ~$${suggestRaise}`;
+              foldNote = "Quá nhát với tay bài mạnh";
+              callNote = `Theo $${callAmt} an toàn nhưng để đối thủ rút bài rẻ`;
+              raiseNote = `Tố lên ~$${suggestRaise} lấy Value & đuổi bài đợi`;
+              reasoning = `Đối thủ cược nhỏ (${Math.round(postCtx.betPctPot * 100)}% Pot) trên mặt bài ướt "${texture.label}" trong khi bạn cầm "${handClass.subLabel}". Tố lên ~$${suggestRaise} giúp thu giá trị lớn và bảo vệ bài khỏi cửa Thùng/Sảnh.`;
+              nextPlan = "Nếu bị 3-Bet mạnh ngược lại, đánh giá lại vì đối thủ có thể cầm Set/2 Đôi.";
+            } else if (!facingDangerOverbet && (evEdge >= -4 || postCtx.barrels <= 2)) {
+              recAction = "call";
+              concept = postCtx.facingRaiseOnStreet ? "Call phòng thủ (Bluff-Catch)" : "Value Call chuẩn";
+              headline = `✅ Khuyên: THEO ($${callAmt})`;
+              foldNote = "Bỏ bài quá sớm — dễ bị đối thủ Pro khai thác Bluff";
+              callNote = `Theo $${callAmt} (Range Equity ~${eq}% vs Pot Odds ${potOdds}%)`;
+              raiseNote = canRaise ? "Tố lúc này chỉ khiến bài yếu bỏ và bài mạnh hơn đẩy All-In" : "All-In nếu theo";
+              reasoning = `"${handClass.subLabel}" đủ mạnh để phòng thủ trước áp lực ${Math.round(postCtx.betPctPot * 100)}% Pot (MDF ${mdfPct}%). Call giữ lại toàn bộ Range Bluff và các Top Pair yếu hơn của đối thủ mà không tự cô lập mình.`;
+              nextPlan = state.phase === "RIVER"
+                ? "Mở bài Showdown — phần lớn các cú Bluff của đối thủ sẽ bị bạn bắt gọn."
+                : "Đánh giá lại ở vòng sau nếu ra lá nguy hiểm hoàn thành Thùng/Sảnh.";
+            } else {
+              recAction = "fold";
+              altAction = "call";
+              concept = "Bỏ bài kỷ luật trên mặt nguy hiểm";
+              headline = "🛑 Khuyên: BỎ BÀI (Fold)";
+              foldNote = `Tránh mất lớn khi ${handClass.dangerNote || "đối thủ phân cực cực mạnh"}`;
+              callNote = `Bluff-catch $${callAmt} rất mỏng (${eq}% vs ${potOdds}%)`;
+              raiseNote = "Không nên Tố khi không cầm bài Nuts";
+              reasoning = `Dù cầm "${handClass.subLabel}", nhưng ${handClass.dangerNote || "áp lực cược quá lớn"} khiến Range của đối thủ nghiêng hẳn về bài mạnh hơn (Thùng/Sảnh/Set). Biết buông bài mạnh đúng lúc là đẳng cấp của tay chơi WSOP!`;
+              nextPlan = "Bảo toàn stack cho tình huống rõ ràng hơn.";
+            }
+          } else if (handClass.tier === "STRONG_DRAW") {
+            const effectiveDrawEq = Math.max(eq, Math.round(drawOddsPct));
+            const hasImpliedOdds = spr >= 2.2 && state.phase !== "RIVER" && (effectiveDrawEq + 8 >= potOdds);
+            const wantsSemiBluffRaise = canRaise && state.phase === "FLOP" && draws.outs >= 12 && !postCtx.facingRaiseOnStreet && postCtx.betPctPot <= 0.7;
+
+            if (wantsSemiBluffRaise) {
+              suggestRaise = clampRaise(Math.max(minTotal, state.currentBet * 2.7));
+              recAction = "raise";
+              altAction = "call";
+              concept = `Combo Draw Semi-Bluff (${draws.outs} Outs)`;
+              headline = `⚡ Khuyên: TỐ BÁN BLUFF ~$${suggestRaise}`;
+              foldNote = "Sai lầm — bỏ mất Combo Draw siêu khỏe!";
+              callNote = `Theo $${callAmt} cũng có lời nhờ ${draws.outs} Outs`;
+              raiseNote = `Tố ~$${suggestRaise} ép đối thủ bỏ bài ngay hoặc nổ Nuts`;
+              reasoning = `Bạn có siêu bài đợi ${handClass.subLabel} (~${Math.round(drawOddsPct)}% nổ bài từ Flop). Tố bán bluff ~$${suggestRaise} biến bạn thành người kiểm soát ván đấu với 2 đường thắng cực mạnh!`;
+              nextPlan = "Nếu đối thủ All-In với SPR thấp, bạn vẫn đủ Equity để cân nhắc theo với 12-15 Outs.";
+            } else if (effectiveDrawEq >= potOdds || hasImpliedOdds) {
+              recAction = "call";
+              concept = `Theo bài đợi (${draws.outs} Outs • Implied Odds)`;
+              headline = `✅ Khuyên: THEO MUA BÀI ($${callAmt})`;
+              foldNote = `Bỏ lỡ cơ hội nổ bài lớn (~${Math.round(drawOddsPct)}% cơ hội)`;
+              callNote = `Pot Odds ${potOdds}% rất hợp lý với ${draws.outs} Outs + Implied Odds`;
+              raiseNote = canRaise ? "Tố lúc này dễ bị Re-raise ép mất cơ hội xem bài rẻ" : "All-In nếu theo";
+              reasoning = `Bạn đang có ${handClass.subLabel} (~${Math.round(drawOddsPct)}% nổ bài). So với Pot Odds ${potOdds}% và SPR ${spr} (Implied Odds tốt), Theo $${callAmt} để xem lá tiếp theo là quyết định chuẩn toán học (+EV).`;
+              nextPlan = "Nếu nổ bài ở vòng sau → Value Bet mạnh; nếu trượt sạch ở River → bỏ kỷ luật (trừ khi có Nut Blocker để Bluff).";
+            } else {
+              recAction = "fold";
+              concept = "Giá mua bài quá đắt (-EV)";
+              headline = "🛑 Khuyên: BỎ BÀI (Fold)";
+              foldNote = `Giá $${callAmt} (${potOdds}% Pot Odds) đắt hơn tỷ lệ nổ bài`;
+              callNote = `Chỉ ~${Math.round(drawOddsPct)}% nổ bài nhưng cần ${potOdds}% để hòa vốn`;
+              raiseNote = "Tố ngược lại cú cược quá lớn này cực kỳ rủi ro";
+              reasoning = `Dù có ${handClass.subLabel} (~${Math.round(drawOddsPct)}% nổ bài), đối thủ cược quá lớn khiến Pot Odds vọt lên ${potOdds}% và SPR không còn đủ Implied Odds. Kỷ luật bỏ bài để không mua bài lỗ!`;
+              nextPlan = "Chờ cơ hội mua bài với giá rẻ hơn hoặc cầm sẵn bài mạnh.";
+            }
+          } else if (handClass.tier === "MEDIUM") {
+            const cheapOrSingleStreet = !postCtx.facingRaiseOnStreet && postCtx.barrels <= 1 && postCtx.betPctPot <= 0.65 && !handClass.dangerNote;
+            const goodBluffCatch = !postCtx.facingRaiseOnStreet && postCtx.barrels <= 2 && postCtx.betPctPot <= 0.55 && (evEdge >= -3 || blockers.highPairBlocker) && !handClass.dangerNote;
+
+            if (cheapOrSingleStreet || goodBluffCatch) {
+              recAction = "call";
+              altAction = postCtx.barrels >= 2 ? "fold" : null;
+              concept = "Bluff-Catcher (Phòng thủ 1 vòng)";
+              headline = `✅ Khuyên: THEO BẮT BLUFF ($${callAmt})`;
+              foldNote = "Bỏ quá sớm trước 1 phát C-Bet sẽ dễ bị khai thác";
+              callNote = `Theo $${callAmt} phòng thủ ngưỡng MDF ${mdfPct}%`;
+              raiseNote = canRaise ? "Đừng Tố bài trung bình — biến bài Showdown thành Bluff!" : "All-In nếu theo";
+              reasoning = `"${handClass.subLabel}" là bài Bluff-Catcher chuẩn: quá tốt để bỏ trước cú cược ${Math.round(postCtx.betPctPot * 100)}% Pot, nhưng không đủ khỏe để Tố. Hãy Call để bắt các cú C-Bet Bluff và bảo vệ tần suất phòng thủ MDF (${mdfPct}%).`;
+              nextPlan = "Nếu đối thủ tiếp tục bắn lớn ở vòng sau (Double/Triple Barrel) mà bài không cải thiện → cân nhắc Fold kỷ luật.";
+            } else {
+              recAction = "fold";
+              concept = "Bỏ Bluff-Catcher trước áp lực lớn";
+              headline = "🛑 Khuyên: BỎ BÀI (Fold)";
+              foldNote = `Cắt lỗ chuẩn trước ${postCtx.facingRaiseOnStreet ? "cú Tố ngược" : `áp lực ${postCtx.barrels} vòng / cược lớn`}`;
+              callNote = `Theo $${callAmt} bị lỗ dài hạn (Range Equity ~${eq}% < ${potOdds}%)`;
+              raiseNote = "Tố lại bằng bài trung bình là sai lầm lớn";
+              reasoning = `"${handClass.subLabel}" không chịu nổi ${postCtx.facingRaiseOnStreet ? "cú Raise ngược" : (handClass.dangerNote || `cú bắn lớn ${Math.round(postCtx.betPctPot * 100)}% Pot (${postCtx.barrels} vòng)`)}. Range của đối thủ lúc này nghiêng mạnh về bài lớn hơn — Fold giữ chip là nước đi chuẩn Pro.`;
+              nextPlan = "Đợi thế bài mạnh hơn để phản công lại đối thủ này.";
+            }
           } else {
-            recAction = "fold";
-            headline = "🛑 Khuyên: BỎ BÀI (Fold)";
-            foldNote = `Cắt lỗ chuẩn — tránh quyết định ${evEdge}% EV`;
-            callNote = `Lỗ dài hạn: cần ${potOdds}% nhưng chỉ có ${eq}%`;
-            raiseNote = canRaise ? "Bluff lại đối thủ Pro lúc này rủi ro rất cao" : "Không đủ chip";
-            reasoning = `Quyết định -EV (${evEdge}%): bạn cần ít nhất ${potOdds}% tỉ lệ thắng để theo $${toCall}, nhưng "${evalRes.label}" chỉ đạt ~${eq}% trước ${oppCount} đối thủ. Bỏ bài ngay để giữ stack cho tình huống tốt hơn.`;
+            // WEAK_PAIR, DRAW (gutshot/overcards), AIR facing a bet
+            const canFloatIp = state.phase === "FLOP" && postCtx.isIP && !postCtx.facingRaiseOnStreet && postCtx.betPctPot <= 0.36 && (handClass.tier === "DRAW" || handClass.tier === "WEAK_PAIR") && !handClass.dangerNote;
+            if (canFloatIp) {
+              recAction = "call";
+              altAction = "fold";
+              concept = "Float IP vs C-Bet nhỏ";
+              headline = `⚖️ Khuyên: THEO FLOAT ($${callAmt})`;
+              foldNote = "Bỏ bài an toàn nếu muốn đánh chắc chắn";
+              callNote = `Giá cực rẻ (${potOdds}% Pot Odds) + có vị trí IP để cướp Turn`;
+              raiseNote = canRaise ? "Tố lúc này rủi ro cao hơn nhiều so với Float" : "All-In nếu theo";
+              reasoning = `Đối thủ chỉ C-Bet rất nhỏ (${Math.round(postCtx.betPctPot * 100)}% Pot) và bạn có vị trí IP với "${handClass.subLabel}". Theo rẻ $${callAmt} giúp bạn vừa có cửa cải thiện ở Turn, vừa có thể cướp Pot nếu đối thủ Check yếu ở vòng sau.`;
+              nextPlan = "Nếu đối thủ Check ở Turn → Cược 55-65% Pot để cướp; nếu đối thủ tiếp tục bắn lớn → bỏ gọn.";
+            } else {
+              recAction = "fold";
+              concept = "Cắt lỗ kỷ luật (-EV)";
+              headline = "🛑 Khuyên: BỎ BÀI (Fold)";
+              foldNote = `Chuẩn xác — tránh quyết định lỗ (${evEdge}% EV)`;
+              callNote = `Theo $${callAmt} lỗ nặng: cần ${potOdds}% nhưng Range Equity chỉ ~${eq}%`;
+              raiseNote = canRaise ? "Bluff lại tay trắng vào Range cược của AI Pro rất dễ mất stack" : "Không đủ chip";
+              reasoning = `Trước cú cược ${Math.round(postCtx.betPctPot * 100)}% Pot của đối thủ, "${handClass.subLabel}" chỉ còn khoảng ~${eq}% cơ hội trước Range thật (dù Equity so với bài ngẫu nhiên là ${rawEqPct}%). Không đủ Pot Odds (${potOdds}%) — hãy Fold ngay!`;
+              nextPlan = "Bảo toàn stack; kiên nhẫn chờ Spot có lợi thế rõ ràng.";
+            }
           }
         }
 
         return {
           recAction,
+          altAction,
           suggestRaise,
+          concept,
           headline,
           foldNote,
           callNote,
           raiseNote,
+          villainRead,
           reasoning,
-          meta: { eq, toCall, potOdds, evEdge, spr, mdfPct, posInfo, texture, draws, blockers, evalRes, oppCount, canRaise, minTotal, maxTotal }
+          nextPlan,
+          meta: {
+            eq,
+            rawEqPct,
+            rangeEq: eq,
+            toCall,
+            potOdds,
+            evEdge,
+            spr,
+            mdfPct,
+            posInfo,
+            isIP: postCtx.isIP,
+            isPFA: postCtx.isPFA,
+            barrels: postCtx.barrels,
+            betPctPot: Math.round(postCtx.betPctPot * 100),
+            facingRaiseOnStreet: postCtx.facingRaiseOnStreet,
+            texture,
+            draws,
+            blockers,
+            evalRes,
+            oppCount,
+            canRaise,
+            minTotal,
+            maxTotal,
+            handClassLabel: handClass.subLabel,
+            handTier: handClass.tier,
+            spotLabel: `${state.phase} • ${postCtx.isIP ? "IP" : "OOP"}${postCtx.isPFA ? " • PFA" : ""}`,
+            dangerNote: handClass.dangerNote
+          }
         };
       }
 
@@ -4672,32 +5597,43 @@
         // Headline & action color
         const act = data.recAction || "check";
         elLcRecTitle.className = "lc-rec-title " + (act === "fold" ? "rec-fold" : act === "raise" ? "rec-raise" : "rec-call");
-        elLcRecTitle.textContent = data.headline || "💡 Gợi ý hành động";
+        elLcRecTitle.textContent = data.headline || "💡 Gợi ý WSOP Pro";
 
         // Source badge
         elLcSourceBadge.className = "lc-source-badge" + (sourceMode === "api" ? " is-api" : sourceMode === "loading" ? " is-loading" : "");
         elLcSourceBadge.textContent = sourceMode === "api"
-          ? "🤖 AI Pro"
+          ? "🏆 WSOP AI"
           : sourceMode === "loading"
-            ? "⏳ AI Pro..."
-            : "⚡ Toán học";
+            ? "⏳ WSOP AI..."
+            : "🎓 GTO Pro";
 
-        // Quantitative metric chips
+        // Quantitative & strategic metric chips
         const chips = [];
-        chips.push(`<span class="lc-chip">📍 ${meta.posInfo.label}</span>`);
-        chips.push(`<span class="lc-chip">SPR ${meta.spr}</span>`);
+        if (data.concept) {
+          chips.push(`<span class="lc-chip concept">🎓 ${escapeHtml(data.concept)}</span>`);
+        }
+        if (meta.handClassLabel) {
+          chips.push(`<span class="lc-chip gold">${escapeHtml(meta.handClassLabel)}</span>`);
+        }
+        const ipTag = state.phase === "PREFLOP" ? meta.posInfo.label : `${meta.posInfo.label} (${meta.isIP ? "IP" : "OOP"}${meta.isPFA ? "•PFA" : ""})`;
+        chips.push(`<span class="lc-chip">📍 ${escapeHtml(ipTag)}</span>`);
+        if (state.phase === "PREFLOP" && meta.effectiveBB) {
+          chips.push(`<span class="lc-chip">Eff ${meta.effectiveBB}BB</span>`);
+        } else {
+          chips.push(`<span class="lc-chip">SPR ${meta.spr}</span>`);
+        }
         if (meta.toCall > 0) {
           const evCls = meta.evEdge >= 0 ? "pos-ev" : "neg-ev";
-          chips.push(`<span class="lc-chip ${evCls}">${meta.evEdge >= 0 ? "+EV" : "-EV"} ${meta.evEdge >= 0 ? "+" : ""}${meta.evEdge}%</span>`);
+          chips.push(`<span class="lc-chip ${evCls}">${meta.evEdge >= 0 ? "+EV" : "-EV"} (${meta.rangeEq}% vs ${meta.potOdds}%)</span>`);
           chips.push(`<span class="lc-chip">MDF ${meta.mdfPct}%</span>`);
-        } else {
-          const eqCls = meta.eq >= 55 ? "pos-ev" : "";
-          chips.push(`<span class="lc-chip ${eqCls}">Thắng ~${meta.eq}%</span>`);
+        } else if (state.phase !== "PREFLOP") {
+          const eqCls = meta.rangeEq >= 55 ? "pos-ev" : "";
+          chips.push(`<span class="lc-chip ${eqCls}">Sức mạnh ~${meta.rangeEq}%</span>`);
         }
-        if (meta.draws.outs > 0) {
-          chips.push(`<span class="lc-chip gold">🎯 ${meta.draws.label}</span>`);
-        } else if (state.community.length >= 3) {
-          chips.push(`<span class="lc-chip">🃏 ${meta.texture.label}</span>`);
+        if (meta.dangerNote) {
+          chips.push(`<span class="lc-chip danger">${escapeHtml(meta.dangerNote)}</span>`);
+        } else if (meta.draws.outs > 0) {
+          chips.push(`<span class="lc-chip gold">🎯 ${escapeHtml(meta.draws.label)}</span>`);
         }
         if (meta.blockers.nutFlushBlocker) {
           chips.push(`<span class="lc-chip gold">🛡️ Chặn Thùng lớn</span>`);
@@ -4716,7 +5652,12 @@
         elLcOptCall.classList.toggle("is-best", act === "check" || act === "call");
         elLcOptRaise.classList.toggle("is-best", act === "raise");
 
-        elLcReason.textContent = data.reasoning || "";
+        // Rich WSOP tactical breakdown: Reasoning + Villain Read + Next-Street Plan
+        const reasonParts = [];
+        if (data.reasoning) reasonParts.push(`<div>${escapeHtml(data.reasoning)}</div>`);
+        if (data.villainRead) reasonParts.push(`<div class="lc-tactical-line"><strong>👁️ Đọc Range:</strong> ${escapeHtml(data.villainRead)}</div>`);
+        if (data.nextPlan) reasonParts.push(`<div class="lc-tactical-line"><strong>🧭 Kế hoạch:</strong> ${escapeHtml(data.nextPlan)}</div>`);
+        elLcReason.innerHTML = reasonParts.join("");
 
         // Highlight matching action button & pre-load recommended raise size
         setRecommendedButton(act);
@@ -4762,31 +5703,43 @@
         const { meta } = local;
         const activeOpps = getActivePlayers()
           .filter(p => !p.isHuman)
-          .map(p => `${p.name} (${p.profile.style}, stack $${p.stack}, bet $${p.bet})`)
+          .map(p => {
+            const vpip = p.hud.hands >= 3 ? `${Math.round((p.hud.vpip / p.hud.hands) * 100)}%` : "?";
+            const pfr = p.hud.hands >= 3 ? `${Math.round((p.hud.pfr / p.hud.hands) * 100)}%` : "?";
+            const posLbl = getPlayerPositionLabel(state.players.indexOf(p));
+            return `${p.name} [${posLbl}|${p.profile.style}|VPIP:${vpip}/PFR:${pfr}|Stack:$${p.stack}|Bet:$${p.bet}]`;
+          })
           .join("; ");
-        const recentLog = state.handLog.slice(-8).map(e => `[${e.phase}] ${e.actorName}: ${e.actionText}`).join(" | ");
+        const fullLog = state.handLog.slice(-14).map(e => `[${e.phase}] ${e.actorName}: ${e.actionText}`).join(" -> ");
         const validActions = meta.toCall === 0
           ? (meta.canRaise ? "check | raise" : "check")
           : (meta.canRaise ? "fold | call | raise" : "fold | call");
 
         const prompt = [
-          `Bạn là HLV Poker Texas Hold'em đẳng cấp World-Class GTO & Exploitative đang hướng dẫn trực tiếp Hero ở từng bước hành động.`,
-          `Tình huống Hero đang cần chọn action:`,
-          `- Vòng: ${state.phase} | Vị trí: ${meta.posInfo.label} | Đối thủ còn lại: ${meta.oppCount}`,
-          `- Bài Hero: ${formatCardsShort(hero.cards)} (${meta.evalRes.label})`,
-          `- Bài chung: ${state.community.length ? formatCardsShort(state.community) : "Chưa chia"} (${meta.texture.label})`,
-          `- Stack Hero: $${hero.stack} | Pot: $${state.pot} | Cần theo (toCall): $${meta.toCall} | SPR: ${meta.spr}`,
-          `- Toán học: Equity ~${meta.eq}%, Pot Odds ${meta.potOdds}% (EV edge ${meta.evEdge >= 0 ? "+" : ""}${meta.evEdge}%), MDF ${meta.mdfPct}%`,
+          `BẠN LÀ CHUYÊN GIA POKER VÔ ĐỊCH WSOP MAIN EVENT & HLV GTO/EXPLOITATIVE ĐẲNG CẤP THẾ GIỚI.`,
+          `Hãy phân tích thật sắc bén tình huống hiện tại của Hero (tư duy Range vs Range, vị trí IP/OOP, Board Texture, SPR, MDF, Blocker, Implied/Reverse Implied Odds — TUYỆT ĐỐI không phân tích hời hợt chỉ dựa vào tỉ lệ thắng thô!).`,
+          ``,
+          `=== HỒ SƠ TÌNH HUỐNG ===`,
+          `- Vòng: ${state.phase} | Thế trận: ${meta.spotLabel} | Vị trí Hero: ${meta.posInfo.label} (${meta.isIP ? "Có vị trí IP" : "Bất lợi vị trí OOP"}, ${meta.isPFA ? "Là người tố Pre-flop PFA" : "Không phải PFA"})`,
+          `- Bài Hero: ${formatCardsShort(hero.cards)} → Phân loại sức mạnh tương đối: ${meta.handClassLabel}`,
+          `- Bài chung: ${state.community.length ? formatCardsShort(state.community) : "Chưa chia (Pre-flop)"} (${meta.texture.label}${meta.dangerNote ? ` | ${meta.dangerNote}` : ""})`,
+          `- Chip & Pot: Stack Hero $${hero.stack} (Blind $${state.config.sb}/$${state.config.bb}) | Pot $${state.pot} | Cần theo (toCall): $${meta.toCall}${meta.betPctPot ? ` (${meta.betPctPot}% Pot)` : ""} | SPR: ${meta.spr}`,
+          `- Toán học chuyên sâu: Range-Adjusted Equity ~${meta.rangeEq}% (Raw vs random: ${meta.eq}%) | Pot Odds: ${meta.potOdds}% | MDF: ${meta.mdfPct}% | Số vòng đối thủ bắn: ${meta.barrels || 0}${meta.facingRaiseOnStreet ? " (Đang bị Tố ngược!)" : ""}`,
           `- Bài đợi: ${meta.draws.label || "Không"} | Blockers: ${meta.blockers.label}`,
-          `- Hành động hợp lệ: ${validActions}${meta.canRaise ? ` (Cỡ cược/tố từ $${meta.minTotal} đến $${meta.maxTotal})` : ""}`,
-          `- Đối thủ Pro đang ngồi bàn: ${activeOpps}`,
-          recentLog ? `- Diễn biến gần nhất: ${recentLog}` : "",
-          `Hãy đánh giá ngắn gọn CẢ 3 lựa chọn (Bỏ bài / ${meta.toCall === 0 ? "Xem bài" : "Theo"} / ${meta.toCall === 0 ? "Cược" : "Tố"}) và chọn 1 phương án tối ưu nhất kèm căn cứ rõ ràng bằng tiếng Việt.`,
-          `Trả về DUY NHẤT JSON hợp lệ:`,
-          `{"recAction":"fold|check|call|raise","raiseTo":${local.suggestRaise},"headline":"vd: 🚀 Khuyên: TỐ lên ~$${local.suggestRaise}","foldNote":"nhận xét cực ngắn <=9 từ","callNote":"nhận xét cực ngắn <=9 từ","raiseNote":"nhận xét cực ngắn <=9 từ","reasoning":"2 câu tiếng Việt súc tích phân tích căn cứ toán học, mặt bài và vị trí"}`
+          `- Hành động hợp lệ: ${validActions}${meta.canRaise ? ` (Cỡ cược/tố hợp lệ: $${meta.minTotal} – $${meta.maxTotal})` : ""}`,
+          `- Đối thủ đang trong ván: ${activeOpps}`,
+          fullLog ? `- Diễn biến đầy đủ: ${fullLog}` : "",
+          `- Gợi ý tham khảo từ bộ giải GTO cục bộ: ${local.recAction.toUpperCase()} (${local.concept}${local.recAction === "raise" ? `, ~$${local.suggestRaise}` : ""}) — Bạn có thể ĐỒNG Ý hoặc ĐIỀU CHỈNH khai thác (Exploitative) tốt hơn nếu đọc ra góc khai thác hay hơn!`,
+          ``,
+          `Trả về DUY NHẤT JSON hợp lệ (tiếng Việt chuẩn thuật ngữ Poker chuyên nghiệp, súc tích, thực chiến):`,
+          `{"recAction":"fold|check|call|raise","raiseTo":${local.suggestRaise},"concept":"tên chiến thuật cực ngắn <=4 từ, vd: 3-Bet Value / Range C-Bet 33% / Pot Control","headline":"vd: 🚀 Khuyên: 3-BET lên ~$${local.suggestRaise}","foldNote":"đánh giá lựa chọn Bỏ bài <=10 từ","callNote":"đánh giá lựa chọn Xem/Theo <=10 từ","raiseNote":"đánh giá lựa chọn Cược/Tố <=10 từ","villainRead":"1 câu đọc Range đối thủ cụ thể (đối thủ có thể cầm những nhóm bài nào)","reasoning":"2 câu phân tích sâu sắc căn cứ chọn action (Range vs Range, mặt bài, vị trí/sizing)","nextPlan":"1 câu kế hoạch rõ ràng cho vòng tiếp theo hoặc nếu đối thủ phản công"}`
         ].filter(Boolean).join("\n");
 
-        const llmRes = await callLlmJson(prompt, { maxTokens: 420, timeoutMs: 9500 });
+        const llmRes = await callLlmJson(prompt, {
+          maxTokens: 680,
+          timeoutMs: 11000,
+          systemPrompt: "You are a WSOP Main Event Champion and elite High-Stakes GTO + Exploitative Poker Coach. Analyze hands strictly through Range vs Range, Position (IP/OOP), Relative Hand Strength, Board Texture, SPR, MDF, Blockers, and Villain exploits — never give naive beginner advice. Output strictly valid JSON only."
+        });
         if (
           state.liveCoachSpotKey !== spotKey ||
           !state.coachEnabled ||
@@ -4808,14 +5761,17 @@
           const merged = {
             ...local,
             recAction: act,
+            concept: llmRes.concept ? String(llmRes.concept).slice(0, 34) : local.concept,
             suggestRaise: Number.isFinite(parsedRaise) && parsedRaise >= meta.minTotal
               ? Math.min(meta.maxTotal, roundChip(parsedRaise))
               : local.suggestRaise,
-            headline: String(llmRes.headline).slice(0, 64),
-            foldNote: llmRes.foldNote ? String(llmRes.foldNote).slice(0, 72) : local.foldNote,
-            callNote: llmRes.callNote ? String(llmRes.callNote).slice(0, 72) : local.callNote,
-            raiseNote: llmRes.raiseNote ? String(llmRes.raiseNote).slice(0, 72) : local.raiseNote,
-            reasoning: String(llmRes.reasoning).slice(0, 340)
+            headline: String(llmRes.headline).slice(0, 68),
+            foldNote: llmRes.foldNote ? String(llmRes.foldNote).slice(0, 82) : local.foldNote,
+            callNote: llmRes.callNote ? String(llmRes.callNote).slice(0, 82) : local.callNote,
+            raiseNote: llmRes.raiseNote ? String(llmRes.raiseNote).slice(0, 82) : local.raiseNote,
+            villainRead: llmRes.villainRead ? String(llmRes.villainRead).slice(0, 220) : local.villainRead,
+            reasoning: String(llmRes.reasoning).slice(0, 380),
+            nextPlan: llmRes.nextPlan ? String(llmRes.nextPlan).slice(0, 200) : local.nextPlan
           };
           applyLiveCoachData(merged, "api");
         } else {
@@ -5137,101 +6093,84 @@
       }
 
       function evaluateHeroDecision(d) {
-        const eqPct = Math.round(d.equity * 100);
+        const eqPct = d.rangeEq !== undefined ? d.rangeEq : Math.round(d.equity * 100);
         const poPct = Math.round(d.potOdds * 100);
         const actionNames = { fold: "Bỏ bài (Fold)", check: "Xem bài (Check)", call: `Theo $${d.amount} (Call)`, raise: d.toCall === 0 ? `Cược $${d.amount} (Bet)` : `Tố $${d.amount} (Raise)` };
         const actTitle = actionNames[d.action] || d.action;
+        const recNameMap = { fold: "Bỏ bài", check: "Xem bài", call: "Theo", raise: d.toCall === 0 ? `Cược ~$${d.recSuggestRaise || d.amount}` : `Tố ~$${d.recSuggestRaise || d.amount}` };
+        const recLabel = recNameMap[d.recAction] || d.recAction || "";
 
         let tier = "good"; // good | warn | mistake
-        let badge = "✅ Tốt";
+        let badge = "✅ Chuẩn WSOP";
         let score = 100;
         let msg = "";
         let strengthPoint = null;
         let improvePoint = null;
 
-        if (d.action === "fold") {
-          if (d.toCall === 0) {
-            tier = "mistake"; badge = "❌ Chưa tốt"; score = 20;
-            msg = "Bạn đã bỏ bài khi hoàn toàn có thể Xem bài (Check) miễn phí!";
-            improvePoint = "Không bao giờ Fold khi không cần bỏ thêm chip — luôn chọn Check để xem lá tiếp theo miễn phí.";
-          } else if (d.equity >= d.potOdds + 0.08) {
-            tier = "mistake"; badge = "❌ Chưa tốt"; score = 35;
-            msg = `Bỏ bài quá sớm (-EV): Tỉ lệ thắng ${eqPct}% cao hơn đáng kể so với Pot Odds ${poPct}%. Bạn nên Call để có lời dài hạn.`;
-            improvePoint = `So sánh Equity (${eqPct}%) với Pot Odds (${poPct}%) trước khi Fold để không bỏ lỡ các tình huống Call có lời.`;
-          } else if (d.draws.strongDraw && d.potOdds <= 0.30 && d.phase !== "RIVER") {
-            tier = "warn"; badge = "⚠️ Tối ưu thêm"; score = 68;
-            msg = `Bạn đang cầm bài đợi mạnh (Thùng/Sảnh) và Pot Odds chỉ ${poPct}%. Nhờ Implied Odds, theo mua lá tiếp theo thường có lợi nhuận.`;
-            improvePoint = "Khi có bài đợi Thùng hoặc Sảnh 2 đầu với giá Call rẻ (≤ 30% Pot Odds), hãy cân nhắc Call hoặc Semi-bluff.";
-          } else {
-            tier = "good"; badge = "✅ Tốt"; score = 100;
-            msg = `Bỏ bài kỷ luật! Cần thắng ít nhất ${poPct}% để Call hòa vốn nhưng bài chỉ có ${eqPct}% — giữ vững chip cho cơ hội tốt hơn.`;
-            strengthPoint = `Biết bỏ bài kỷ luật ở ${d.phase} khi Pot Odds (${poPct}%) không ủng hộ.`;
-          }
-        } else if (d.action === "check") {
-          if (d.equity >= 0.78 && d.phase === "RIVER") {
-            tier = "mistake"; badge = "❌ Chưa tốt"; score = 40;
-            msg = `Bỏ lỡ Value lớn ở River: Với "${d.handLabel}" (${eqPct}% thắng) ở vòng cuối, bạn nên Value Bet 50–75% Pot để thu thêm chip.`;
-            improvePoint = "Đừng quên Value Bet ở River khi cầm bài rất mạnh — đây là nguồn lợi nhuận chính trong Poker.";
-          } else if (d.equity >= 0.72 && d.texture.wetness >= 0.45 && d.phase !== "PREFLOP") {
-            tier = "warn"; badge = "⚠️ Tối ưu thêm"; score = 70;
-            msg = `Mặt bài khá ướt (dễ ra Thùng/Sảnh) mà bạn cầm "${d.handLabel}" (${eqPct}%). Nên Bet khoảng 60–75% Pot để bảo vệ bài và lấy Value.`;
-            improvePoint = "Trên mặt bài ướt (nhiều lá đồng chất/liền nhau), hạn chế slow-play và hãy cược lớn hơn để bảo vệ bài mạnh.";
-          } else if (d.equity >= 0.42) {
-            tier = "good"; badge = "✅ Tốt"; score = 95;
-            msg = `Kiểm soát Pot (Pot Control) hợp lý với "${d.handLabel}" (${eqPct}%), tránh làm Pot phình to với bài trung bình.`;
-            strengthPoint = `Kiểm soát kích thước Pot hợp lý ở ${d.phase}.`;
-          } else {
-            tier = "good"; badge = "✅ Tốt"; score = 100;
-            msg = `Xem bài miễn phí là lựa chọn chuẩn xác khi tỉ lệ thắng chỉ ${eqPct}%.`;
-            strengthPoint = "Không mạo hiểm chip vô ích khi bài yếu và được xem miễn phí.";
-          }
-        } else if (d.action === "call") {
-          if (d.equity >= 0.74 && d.phase !== "RIVER") {
-            tier = "warn"; badge = "⚠️ Tối ưu thêm"; score = 72;
-            msg = `Call hơi thụ động với "${d.handLabel}" (${eqPct}%). Bạn có thể Raise để xây Pot lớn hơn và ép đối thủ trả giá cho bài đợi.`;
-            improvePoint = "Khi cầm bài rất mạnh ở Pre-flop/Flop/Turn, hãy chủ động Raise lấy Value thay vì chỉ Call thụ động.";
-          } else if (d.equity >= d.potOdds - 0.02) {
-            tier = "good"; badge = "✅ Tốt"; score = 100;
-            msg = `Call chuẩn toán học (+EV): Tỉ lệ thắng ${eqPct}% vượt/đạt ngưỡng Pot Odds ${poPct}%.`;
-            strengthPoint = `Call có lời (+EV) ở ${d.phase} dựa trên Pot Odds (${eqPct}% vs ${poPct}%).`;
-          } else if (d.draws.strongDraw && d.phase !== "RIVER" && d.potOdds <= 0.35) {
-            tier = "good"; badge = "✅ Tốt"; score = 92;
-            msg = `Theo bài đợi hợp lý: Tuy equity hiện tại ${eqPct}% nhưng bạn có bài đợi Thùng/Sảnh với tiềm năng thắng lớn (Implied Odds).`;
-            strengthPoint = "Biết tận dụng Implied Odds khi theo bài đợi mạnh.";
-          } else {
-            tier = "mistake"; badge = "❌ Chưa tốt"; score = 30;
-            msg = `Call bị lỗ (-EV): Cần thắng tối thiểu ${poPct}% để theo $${d.amount} hòa vốn, nhưng tỉ lệ thắng thực tế chỉ ${eqPct}% (${d.handLabel}).`;
-            improvePoint = `Tránh Call theo cảm tính khi Equity (${eqPct}%) thấp hơn Pot Odds (${poPct}%) mà không có bài đợi mạnh.`;
-          }
-        } else if (d.action === "raise") {
-          const potRef = Math.max(state.config.bb, d.potBefore);
-          const sizingRatio = d.addedAmount / potRef;
-          if (d.equity >= 0.58) {
-            if (sizingRatio > 1.6 && d.equity < 0.80 && d.phase !== "PREFLOP") {
-              tier = "warn"; badge = "⚠️ Tối ưu thêm"; score = 72;
-              msg = `Cỡ cược hơi lớn (~${Math.round(sizingRatio * 100)}% Pot): Bài mạnh (${eqPct}%) nhưng cược quá to dễ khiến bài yếu hơn bỏ hết. Nên dùng cỡ 50–75% Pot.`;
-              improvePoint = "Tinh chỉnh cỡ cược (Bet Sizing) khoảng 50–75% Pot với bài mạnh để giữ các tay bài yếu hơn tiếp tục Call.";
+        if (d.action === "fold" && d.toCall === 0) {
+          tier = "mistake"; badge = "❌ Sai lầm nặng"; score = 15;
+          msg = "Bạn đã bỏ bài khi hoàn toàn có thể Xem bài (Check) miễn phí!";
+          improvePoint = "Không bao giờ Fold khi không cần bỏ thêm chip — luôn Check để lấy lá tiếp theo miễn phí.";
+        } else if (d.action === d.recAction) {
+          // Hero matched the optimal WSOP action — now check bet sizing if raise!
+          if (d.action === "raise" && d.recSuggestRaise > 0) {
+            const ratio = d.amount / Math.max(1, d.recSuggestRaise);
+            const potRef = Math.max(state.config.bb, d.potBefore);
+            const sizingPotPct = Math.round((d.addedAmount / potRef) * 100);
+            if (d.phase !== "PREFLOP" && ratio > 2.0 && sizingPotPct > 135 && eqPct < 82) {
+              tier = "warn"; badge = "⚠️ Tối ưu cỡ cược"; score = 76;
+              msg = `Hướng đánh "${d.recConcept}" là đúng, nhưng cỡ cược $${d.amount} (~${sizingPotPct}% Pot) hơi quá lớn so với chuẩn ~$${d.recSuggestRaise} — dễ đuổi hết bài yếu hơn.`;
+              improvePoint = `Tinh chỉnh Bet Sizing ở ${d.phase}: hướng về khoảng ~$${d.recSuggestRaise} để giữ các bài trung bình tiếp tục Call.`;
+            } else if (d.phase === "PREFLOP" && ratio > 2.2 && d.amount < state.config.startingStack * 0.8) {
+              tier = "warn"; badge = "⚠️ Cỡ tố hơi lớn"; score = 80;
+              msg = `Chọn Tố (${d.recConcept}) là chuẩn xác, nhưng mức $${d.amount} hơi lớn hơn cỡ chuẩn ~$${d.recSuggestRaise} — dễ làm lộ sức mạnh bài hoặc tự tăng rủi ro.`;
+              improvePoint = `Ở Pre-flop (${d.spotLabel}), dùng cỡ tố chuẩn ~$${d.recSuggestRaise} để tối ưu tỷ lệ rủi ro/lợi nhuận.`;
             } else {
-              tier = "good"; badge = "✅ Tốt"; score = 100;
-              msg = `Value Bet/Raise sắc bén! Với "${d.handLabel}" (${eqPct}%), bạn chủ động xây Pot và gây áp lực đúng thời điểm.`;
-              strengthPoint = `Chủ động Value Bet/Raise rất tốt ở ${d.phase} với "${d.handLabel}".`;
+              tier = "good"; badge = "✅ Chuẩn WSOP"; score = 100;
+              msg = `Xuất sắc (${d.recConcept})! ${d.recReasoning}`;
+              strengthPoint = `Xử lý chuẩn WSOP ở ${d.phase} (${d.recConcept}) với "${d.handLabel}".`;
             }
-          } else if (d.draws.strongDraw && d.phase !== "RIVER") {
-            tier = "good"; badge = "✅ Tốt"; score = 96;
-            msg = `Semi-bluff xuất sắc! Bạn vừa tạo áp lực ép đối thủ bỏ bài (Fold Equity), vừa có cửa ra Thùng/Sảnh nếu bị theo.`;
-            strengthPoint = `Biết dùng Semi-bluff chủ động ở ${d.phase} khi cầm bài đợi mạnh.`;
-          } else if (d.phase === "PREFLOP" && d.isLatePos && d.equity >= 0.42) {
-            tier = "good"; badge = "✅ Tốt"; score = 95;
-            msg = `Tận dụng tốt lợi thế vị trí cuối bàn (${d.position}) để mở Pot / cướp Blind chủ động.`;
-            strengthPoint = `Khai thác tốt vị trí cuối bàn (${d.position}) ở Pre-flop.`;
-          } else if (d.equity < 0.32 && !d.draws.strongDraw) {
-            tier = "mistake"; badge = "❌ Chưa tốt"; score = 32;
-            msg = `Bluff/Tố rủi ro cao: Bài chỉ có ${eqPct}% thắng và không có bài đợi hỗ trợ. Nếu bị Call sẽ mất nhiều chip.`;
-            improvePoint = "Hạn chế Bluff tay trắng khi không có bài đợi — hãy ưu tiên Semi-bluff khi có bài đợi Thùng/Sảnh.";
           } else {
-            tier = "warn"; badge = "⚠️ Tối ưu thêm"; score = 68;
-            msg = `Tố hơi mỏng với "${d.handLabel}" (${eqPct}%). Trong tình huống này Check/Call để kiểm soát Pot thường an toàn hơn.`;
-            improvePoint = "Phân biệt rõ bài cần Value Bet và bài trung bình chỉ nên Check/Call để giữ Pot nhỏ.";
+            tier = "good"; badge = "✅ Chuẩn WSOP"; score = 100;
+            msg = `Chuẩn xác (${d.recConcept})! ${d.recReasoning}`;
+            strengthPoint = `Đánh chuẩn GTO/WSOP ở ${d.phase} (${d.recConcept}).`;
+          }
+        } else if (d.altAction && d.action === d.altAction) {
+          tier = "warn"; badge = "⚠️ Chấp nhận được"; score = 80;
+          msg = `Nước đi chấp nhận được (nhánh hỗn hợp GTO), nhưng phương án EV cao hơn là ${recLabel} (${d.recConcept}). ${d.recReasoning}`;
+          improvePoint = `Ở ${d.phase} (${d.spotLabel}), cân nhắc ưu tiên ${recLabel} (${d.recConcept}) để tối đa hóa EV.`;
+        } else {
+          // Clear deviation from WSOP Pro line
+          const isPreFlopLimp = d.phase === "PREFLOP" && d.action === "call" && d.recAction === "raise" && d.toCall <= state.config.bb;
+          const isBadBluff = d.action === "raise" && d.recAction === "fold";
+          const isBadCall = d.action === "call" && d.recAction === "fold";
+          const isMissedMonster = d.action === "fold" && (d.recAction === "raise" || d.recAction === "call");
+          const isPassiveMonster = (d.action === "check" || d.action === "call") && d.recAction === "raise";
+
+          if (isPreFlopLimp) {
+            tier = "mistake"; badge = "❌ Lỗi Limp"; score = 42;
+            msg = `Limp Pre-flop bằng "${d.handLabel}" ở ${d.position} là thói quen yếu: bạn đánh mất thế chủ động (PFA) và để đối thủ xem Flop rẻ. Chuẩn WSOP: ${recLabel} (${d.recConcept}).`;
+            improvePoint = "Áp dụng kỷ luật Raise-or-Fold ở Pre-flop (hạn chế Limp) để giành quyền C-Bet trên Flop.";
+          } else if (isBadBluff) {
+            tier = "mistake"; badge = "❌ Bluff rủi ro"; score = 30;
+            msg = `Tố/Bluff không có căn cứ (${d.handLabel}) trong thế ${d.spotLabel} trước Range mạnh của đối thủ. Chuẩn WSOP: ${recLabel} (${d.recConcept}) — ${d.recReasoning}`;
+            improvePoint = `Tránh Bluff bốc đồng khi không có Blocker hay lợi thế Range ở ${d.phase} (${d.recConcept}).`;
+          } else if (isBadCall) {
+            tier = "mistake"; badge = "❌ Call lỗ (-EV)"; score = 34;
+            msg = `Call bị lỗ trước Range cược của đối thủ (${d.handLabel}, Range Equity ~${eqPct}% vs Pot Odds ${poPct}%). Chuẩn WSOP: ${recLabel} — ${d.recReasoning}`;
+            improvePoint = `Kỷ luật bỏ bài hơn ở ${d.phase} khi đối mặt áp lực mạnh (${d.recConcept}).`;
+          } else if (isMissedMonster) {
+            tier = "mistake"; badge = "❌ Bỏ bài sớm"; score = 38;
+            msg = `Bỏ mất tay bài đủ mạnh/đủ Pot Odds (${d.handLabel}). Chuẩn WSOP: ${recLabel} (${d.recConcept}) — ${d.recReasoning}`;
+            improvePoint = `Không bỏ quá sớm ở ${d.phase} khi bạn vẫn có lợi thế bài hoặc Implied Odds tốt (${d.recConcept}).`;
+          } else if (isPassiveMonster) {
+            tier = "warn"; badge = "⚠️ Hơi thụ động"; score = 68;
+            msg = `Hơi thụ động với "${d.handLabel}" ở ${d.spotLabel}. Phương án tối ưu hơn là ${recLabel} (${d.recConcept}) — ${d.recReasoning}`;
+            improvePoint = `Chủ động ${recLabel} ở ${d.phase} (${d.recConcept}) để lấy đủ Value và bảo vệ bài.`;
+          } else {
+            tier = "warn"; badge = "⚠️ Tối ưu thêm"; score = 64;
+            msg = `Chưa tối ưu bằng ${recLabel} (${d.recConcept}). ${d.recReasoning}`;
+            improvePoint = `Ở ${d.phase} (${d.spotLabel}), ưu tiên ${recLabel} (${d.recConcept}).`;
           }
         }
 
@@ -5256,7 +6195,7 @@
           strengths.push("Bạn đã hoàn thành trọn vẹn ván bài để có dữ liệu rút kinh nghiệm.");
         }
         if (!improves.length) {
-          improves.push("Các quyết định trong ván này đều rất chuẩn xác! Hãy thử tăng độ khó AI trong Cài đặt (⚙️) để nâng cao thử thách.");
+          improves.push("Các quyết định trong ván này đều đạt chuẩn WSOP! Hãy thử cấp độ 5 (WSOP Pro) trong Cài đặt (⚙️) để rèn luyện thêm.");
         }
 
         return { items, score: avg, grade, good, warn, mistake, strengths, improves };
@@ -5265,19 +6204,27 @@
       let cachedAiHandAnalysis = { handNumber: -1, data: null };
 
       function renderAiAnalysisBox(aiData) {
+        const rangeHtml = aiData.villainRange
+          ? `<div style="margin-top:6px; padding:6px 8px; border-radius:8px; background:rgba(88,148,255,0.1); border:1px solid rgba(114,168,255,0.28); font-size:11.5px; color:#cfe0ff;">👁️ <strong>Đọc Range đối thủ:</strong> ${escapeHtml(aiData.villainRange)}</div>`
+          : "";
+        const streetsHtml = Array.isArray(aiData.streetNotes) && aiData.streetNotes.length
+          ? `<div style="margin-top:6px;"><strong style="color:#93c0ff;">🎯 Phân tích từng vòng:</strong><ul class="summary-ul" style="margin-top:2px;">${aiData.streetNotes.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>`
+          : "";
         const goodItems = Array.isArray(aiData.good) && aiData.good.length
-          ? `<div style="margin-top:6px;"><strong style="color:#6ae7aa;">✅ Làm tốt:</strong><ul class="summary-ul" style="margin-top:2px;">${aiData.good.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>`
+          ? `<div style="margin-top:6px;"><strong style="color:#6ae7aa;">✅ Đánh chuẩn Pro:</strong><ul class="summary-ul" style="margin-top:2px;">${aiData.good.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>`
           : "";
         const impItems = Array.isArray(aiData.improve) && aiData.improve.length
-          ? `<div style="margin-top:6px;"><strong style="color:#f6d57a;">🎯 Cải thiện:</strong><ul class="summary-ul" style="margin-top:2px;">${aiData.improve.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>`
+          ? `<div style="margin-top:6px;"><strong style="color:#f6d57a;">⚠️ Lỗ hổng EV cần sửa:</strong><ul class="summary-ul" style="margin-top:2px;">${aiData.improve.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>`
           : "";
         const tipHtml = aiData.keyTip
-          ? `<div style="margin-top:7px; padding:6px 8px; border-radius:8px; background:rgba(244,206,106,0.1); border:1px solid rgba(244,206,106,0.28); font-size:11.5px; color:#f8de96;">💡 <strong>Bài học cốt lõi:</strong> ${escapeHtml(aiData.keyTip)}</div>`
+          ? `<div style="margin-top:7px; padding:6px 8px; border-radius:8px; background:rgba(244,206,106,0.1); border:1px solid rgba(244,206,106,0.28); font-size:11.5px; color:#f8de96;">💡 <strong>Bài học WSOP cốt lõi:</strong> ${escapeHtml(aiData.keyTip)}</div>`
           : "";
 
         return `
-          <div class="summary-section-title" style="color:#7ee3b0;">🤖 Nhận xét chuyên sâu từ AI Coach</div>
+          <div class="summary-section-title" style="color:#7ee3b0;">🏆 Review chuyên sâu từ Chuyên gia WSOP (AI)</div>
           <div style="font-size:12px; line-height:1.45; color:#dce6e1;">${escapeHtml(aiData.overview || "")}</div>
+          ${rangeHtml}
+          ${streetsHtml}
           ${goodItems}
           ${impItems}
           ${tipHtml}
@@ -5287,12 +6234,12 @@
       async function openAnalysisModal() {
         clearTimeout(state.aiTimer); // Pause auto-next while reviewing
         const res = buildHandAnalysis();
-        $("analysisModalTitle").textContent = `🧠 Phân tích ván #${state.handNumber}`;
+        $("analysisModalTitle").textContent = `🧠 Phân tích WSOP • Ván #${state.handNumber}`;
 
         if (!res.items.length) {
           $("analysisContent").innerHTML = `
             <div style="font-size:13px; color:#c8d3ce; line-height:1.5; padding:8px 0;">
-              Bạn chưa thực hiện hành động nào ở ván này (ví dụ: tất cả đối thủ đã bỏ bài hoặc All-In từ trước). Hãy chơi tiếp ván mới để AI Coach phân tích từng quyết định của bạn!
+              Bạn chưa thực hiện hành động nào ở ván này (ví dụ: tất cả đối thủ đã bỏ bài hoặc All-In từ trước). Hãy chơi tiếp ván mới để Chuyên gia WSOP phân tích từng quyết định của bạn!
             </div>
           `;
           $("analysisModal").classList.add("open");
@@ -5310,7 +6257,7 @@
               <span>${it.badge}</span>
             </div>
             <div class="decision-meta">
-              Vị trí: ${it.position} • Bài: ${it.handLabel} • Tỉ lệ thắng: ${it.eqPct}%${it.toCall > 0 ? ` • Pot Odds: ${it.poPct}%` : ""}
+              ${it.spotLabel || it.position} • ${it.handLabel} • Range Eq: ${it.eqPct}%${it.toCall > 0 ? ` • Pot Odds: ${it.poPct}%` : ""}${it.recConcept ? ` • 🎓 ${it.recConcept}` : ""}
             </div>
             <div class="decision-msg">${it.msg}</div>
           </div>
@@ -5324,8 +6271,8 @@
           ? `<div id="aiDeepAnalysisBox" class="summary-section" style="border-color:rgba(55,182,121,0.4); background:rgba(55,182,121,0.08);">
               ${hasCachedAi
                 ? renderAiAnalysisBox(cachedAiHandAnalysis.data)
-                : `<div class="summary-section-title" style="color:#7ee3b0;">🤖 AI Coach đang phân tích ván bài...</div>
-                   <div style="font-size:12px; color:#b7cbc2;">⏳ Đang gửi toàn bộ diễn biến ván #${state.handNumber} lên AI API (bên dưới là phân tích toán học cục bộ).</div>`}
+                : `<div class="summary-section-title" style="color:#7ee3b0;">🏆 Chuyên gia WSOP đang mổ xẻ ván bài...</div>
+                   <div style="font-size:12px; color:#b7cbc2;">⏳ Đang phân tích Range, Bet Sizing & chiến thuật từng vòng của ván #${state.handNumber} qua AI API (bên dưới là đánh giá GTO cục bộ).</div>`}
             </div>`
           : "";
 
@@ -5337,27 +6284,27 @@
             </div>
             <div style="flex:1; min-width:0;">
               <div style="font-size:13.5px; font-weight:800; color:#f4efe3;">${resultLabel}</div>
-              <div style="font-size:11.5px; color:#9ba8a3; margin-top:2px;">Tổng hợp ${res.items.length} quyết định của bạn</div>
+              <div style="font-size:11.5px; color:#9ba8a3; margin-top:2px;">Tổng hợp ${res.items.length} quyết định • Chấm theo chuẩn WSOP GTO</div>
               <div class="analysis-counts">
-                <span class="ac-pill ac-good">✅ ${res.good} Tốt</span>
+                <span class="ac-pill ac-good">✅ ${res.good} Chuẩn</span>
                 <span class="ac-pill ac-warn">⚠️ ${res.warn} Tối ưu</span>
-                <span class="ac-pill ac-bad">❌ ${res.mistake} Chưa tốt</span>
+                <span class="ac-pill ac-bad">❌ ${res.mistake} Lỗi EV</span>
               </div>
             </div>
           </div>
 
           ${aiSectionHtml}
 
-          <div style="font-size:12px; font-weight:800; color:#f4d68c; margin-bottom:6px;">Chi tiết từng Action</div>
+          <div style="font-size:12px; font-weight:800; color:#f4d68c; margin-bottom:6px;">Chi tiết từng Action (Chuẩn WSOP)</div>
           <div class="decision-list">${decisionsHtml}</div>
 
           <div class="summary-section">
-            <div class="summary-section-title" style="color:#6ae7aa;">✅ Điểm bạn đang làm tốt (Cục bộ)</div>
+            <div class="summary-section-title" style="color:#6ae7aa;">✅ Điểm bạn đang làm tốt (GTO cục bộ)</div>
             <ul class="summary-ul">${strengthsHtml}</ul>
           </div>
 
           <div class="summary-section" style="margin-bottom:0;">
-            <div class="summary-section-title" style="color:#f6d57a;">🎯 Cần cải thiện (Cục bộ)</div>
+            <div class="summary-section-title" style="color:#f6d57a;">🎯 Lỗ hổng cần cải thiện (GTO cục bộ)</div>
             <ul class="summary-ul">${improvesHtml}</ul>
           </div>
         `;
@@ -5369,21 +6316,36 @@
         const snapHand = state.handNumber;
         const timeline = state.handLog.map(e => `[${e.phase}] ${e.actorName}: ${e.actionText}`).join(" -> ");
         const heroMoves = res.items.map(it =>
-          `[${it.phase}|${it.position}] ${it.actTitle} (Bài: ${it.handLabel}, Equity: ${it.eqPct}%, PotOdds: ${it.poPct}%)`
-        ).join("; ");
+          `[${it.phase}|${it.spotLabel || it.position}] Hero chọn: ${it.actTitle} | Bài: ${it.handLabel} | RangeEq: ${it.eqPct}% | PotOdds: ${it.poPct}% | SPR: ${it.spr || "?"} | Chuẩn GTO: ${it.recAction?.toUpperCase() || "?"} (${it.recConcept || ""})`
+        ).join("\n  ");
+
+        // Include showdown opponent cards if revealed at showdown so WSOP Coach can teach hand-reading!
+        const showdownRevealed = getActivePlayers().length > 1
+          ? state.players.filter(p => !p.isHuman && !p.folded && p.cards.length === 2)
+              .map(p => `${p.name} (${p.profile.style}): ${formatCardsShort(p.cards)}`)
+              .join("; ")
+          : "";
 
         const prompt = [
-          `Bạn là HLV Poker Texas Hold'em chuyên nghiệp. Hãy phân tích ván bài vừa kết thúc của Hero bằng tiếng Việt súc tích, dễ hiểu.`,
-          `- Bài tẩy của Hero: ${formatCardsShort(hero.cards)}`,
-          `- Bài chung: ${state.community.length ? formatCardsShort(state.community) : "Chưa chia"}`,
-          `- Kết quả ván: ${state.winningHandSummary || resultLabel} (Hero: ${resultLabel})`,
-          `- Các quyết định của Hero: ${heroMoves}`,
-          `- Toàn bộ diễn biến: ${timeline}`,
-          `Hãy nhận xét trung thực: Hero đánh tốt ở đâu, chưa tốt ở đâu và 1 bài học cốt lõi để cải thiện.`,
-          `Trả về DUY NHẤT JSON hợp lệ: {"overview":"Nhận xét tổng quan 1-2 câu","good":["điểm tốt 1"],"improve":["điểm cần cải thiện 1"],"keyTip":"1 bài học ngắn gọn áp dụng ngay"}`
-        ].join("\n");
+          `BẠN LÀ NHÀ VÔ ĐỊCH WSOP MAIN EVENT & HLV POKER HIGH-STAKES CHUYÊN NGHIỆP.`,
+          `Hãy review cực kỳ sắc bén, thẳng thắn và thực chiến ván bài vừa kết thúc của Hero theo tư duy chuyên gia (Range vs Range, Position, Bet Sizing, Board Texture, SPR, Blocker, Exploitative Play — KHÔNG nhận xét chung chung).`,
+          ``,
+          `- Bài tẩy Hero: ${formatCardsShort(hero.cards)}`,
+          `- Bài chung: ${state.community.length ? formatCardsShort(state.community) : "Chưa chia (kết thúc ở Pre-flop)"}`,
+          `- Kết quả: ${state.winningHandSummary || resultLabel} (Hero: ${resultLabel})`,
+          showdownRevealed ? `- Bài đối thủ đã lật ở Showdown: ${showdownRevealed}` : "",
+          `- Chi tiết các quyết định của Hero:\n  ${heroMoves}`,
+          `- Diễn biến toàn ván: ${timeline}`,
+          ``,
+          `Trả về DUY NHẤT JSON hợp lệ bằng tiếng Việt chuẩn Poker chuyên nghiệp:`,
+          `{"overview":"Đánh giá tổng quan ván đấu 2 câu (không phán xét theo kết quả thắng/thua mà theo chất lượng quyết định EV)","villainRange":"1-2 câu phân tích cách đọc Range đối thủ từ đường đánh của họ trong ván này","streetNotes":["PREFLOP: nhận xét action & sizing cụ thể","FLOP/TURN/RIVER: nhận xét từng vòng quan trọng Hero tham gia"],"good":["điểm làm tốt chuẩn Pro 1"],"improve":["lỗ hổng EV cần sửa kèm cách đánh tốt hơn"],"keyTip":"1 bài học chiến thuật WSOP đắt giá nhất rút ra từ ván này"}`
+        ].filter(Boolean).join("\n");
 
-        const aiData = await callLlmJson(prompt, { maxTokens: 420, timeoutMs: 11000 });
+        const aiData = await callLlmJson(prompt, {
+          maxTokens: 900,
+          timeoutMs: 13000,
+          systemPrompt: "You are a WSOP Main Event Champion and elite Poker Coach conducting a post-hand review. Evaluate decisions strictly by EV, Range vs Range, Position, Bet Sizing, and Exploitative hand-reading — never be results-oriented. Output strictly valid JSON only."
+        });
         if (state.handNumber !== snapHand) return;
 
         const box = $("aiDeepAnalysisBox");
@@ -5396,7 +6358,7 @@
           // Seamless fallback: hide loading box with quiet notice
           box.style.borderColor = "rgba(255,255,255,0.1)";
           box.style.background = "rgba(255,255,255,0.03)";
-          box.innerHTML = `<div style="font-size:11.5px; color:#9ba8a3;">ℹ️ Không kết nối được AI API — đang hiển thị phân tích chi tiết từ thuật toán cục bộ bên dưới.</div>`;
+          box.innerHTML = `<div style="font-size:11.5px; color:#9ba8a3;">ℹ️ Không kết nối được AI API — đang hiển thị phân tích chi tiết theo bộ giải GTO cục bộ bên dưới.</div>`;
         }
       }
 
