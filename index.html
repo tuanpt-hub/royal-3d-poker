@@ -762,6 +762,16 @@
       filter: saturate(0.5);
     }
 
+    .app-shell.is-showdown .seat.folded {
+      opacity: 0.92;
+      filter: none;
+    }
+
+    .app-shell.is-showdown .seat.folded .seat-plate {
+      opacity: 0.58;
+      filter: saturate(0.6);
+    }
+
     /* Active Turn Spotlight & Elevation */
     .seat.active-turn {
       z-index: 18;
@@ -3644,7 +3654,7 @@
         }
 
         state.winningHandSummary = `🏆 ${winner.name} thắng (Đối thủ bỏ bài)`;
-        recordHandEvent(winner, `🏆 Thắng $${state.pot} (Đối thủ bỏ bài)`, "win", false);
+        recordHandEvent(winner, `🏆 Thắng $${state.pot} (Đối thủ bỏ bài)`, "win", true);
         finishHandUI();
       }
 
@@ -6078,7 +6088,7 @@
       }
 
       function updateSeatsDOM() {
-        const showAllCards = state.phase === "SHOWDOWN" && getActivePlayers().length > 1;
+        const showAllCards = state.phase === "SHOWDOWN";
         const hasWinnerCards = state.winningCardKeys.size > 0;
 
         state.players.forEach((p, idx) => {
@@ -6118,8 +6128,8 @@
             ref.lastActionText = null;
           }
 
-          // Smooth card flip & highlight in-place (no DOM rebuild!)
-          const reveal = p.isHuman || (showAllCards && !p.folded);
+          // Smooth card flip & highlight in-place (reveal ALL players when hand ends!)
+          const reveal = p.isHuman || showAllCards;
           ref.cardEls.forEach(cardEl => {
             const wasDown = cardEl.classList.contains("face-down");
             cardEl.classList.toggle("face-down", !reveal);
@@ -6127,7 +6137,7 @@
               cardEl.classList.add("just-revealed");
               setTimeout(() => cardEl.classList.remove("just-revealed"), 420);
             }
-            const isWin = reveal && state.winningCardKeys.has(cardEl.dataset.cardKey);
+            const isWin = reveal && !p.folded && state.winningCardKeys.has(cardEl.dataset.cardKey);
             cardEl.classList.toggle("winning-card", isWin);
             cardEl.classList.toggle("dimmed", hasWinnerCards && reveal && !isWin);
           });
@@ -6153,6 +6163,7 @@
       function renderAll() {
         elApp.classList.toggle("four-color", state.config.fourColor);
         elApp.classList.toggle("table-8max", state.players.length === 8);
+        elApp.classList.toggle("is-showdown", state.phase === "SHOWDOWN");
         const diffName = (AI_DIFFICULTY[state.config.difficulty] || AI_DIFFICULTY[4]).name;
         const apiTag = (state.api.enabled && state.api.apiKey.trim()) ? " • 🤖 API" : "";
         elTableMeta.textContent = `${state.players.length}P • $${state.config.sb}/$${state.config.bb} • #${state.handNumber} • ${diffName}${apiTag}`;
@@ -6246,7 +6257,7 @@
 
         const playersHtml = step.players.map(p => {
           const isActor = p.id === step.actorId;
-          const showCards = p.isHuman || (step.revealAll && !p.folded);
+          const showCards = p.isHuman || step.revealAll;
           const cardsHtml = showCards && p.cards.length
             ? `<div class="replay-p-cards">${renderTinyCards(p.cards)}</div>`
             : "";
