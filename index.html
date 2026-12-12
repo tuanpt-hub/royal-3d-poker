@@ -799,6 +799,44 @@
     .seat-pos-4 { left: 86%; top: 27%; }
     .seat-pos-5 { left: 87%; top: 67%; }
 
+    /* 8-Max Full-Ring Positions around oval (Hero stays seat-pos-0) */
+    .table-8max .seat-pos-0 { left: 50%; top: 92%; }
+    .seat-pos-8-1 { left: 14%; top: 75%; }
+    .seat-pos-8-2 { left: 10%; top: 47%; }
+    .seat-pos-8-3 { left: 17%; top: 20%; }
+    .seat-pos-8-4 { left: 50%; top: 8%;  }
+    .seat-pos-8-5 { left: 83%; top: 20%; }
+    .seat-pos-8-6 { left: 90%; top: 47%; }
+    .seat-pos-8-7 { left: 86%; top: 75%; }
+
+    /* Compact sleek opponent seats when 8-Max is active */
+    .table-8max .seat:not(.seat-pos-0) .seat-plate {
+      min-width: 82px;
+      padding: 4px 6px;
+      gap: 5px;
+      border-radius: 10px;
+    }
+    .table-8max .seat:not(.seat-pos-0) .avatar {
+      width: 22px;
+      height: 22px;
+      font-size: 10px;
+    }
+    .table-8max .seat:not(.seat-pos-0) .seat-name {
+      font-size: 10px;
+      max-width: 52px;
+    }
+    .table-8max .seat:not(.seat-pos-0) .seat-stack {
+      font-size: 11px;
+    }
+    .table-8max .seat:not(.seat-pos-0) .seat-cards {
+      min-height: 38px;
+      margin-bottom: -6px;
+    }
+    .table-8max .seat:not(.seat-pos-0) .card-3d.mini-card {
+      width: 27px;
+      height: 38px;
+    }
+
     .seat-cards {
       display: flex;
       gap: 3px;
@@ -1129,6 +1167,22 @@
     .seat-pos-4 .seat-bet.visible { transform: scale(1); }
     .seat-pos-5 .seat-bet { top: 8px; left: -56px; transform: scale(0.9); }
     .seat-pos-5 .seat-bet.visible { transform: scale(1); }
+
+    /* 8-Max bet pill positions */
+    .seat-pos-8-1 .seat-bet { top: 6px; right: -48px; transform: scale(0.88); }
+    .seat-pos-8-1 .seat-bet.visible { transform: scale(0.96); }
+    .seat-pos-8-2 .seat-bet { top: 8px; right: -48px; transform: scale(0.88); }
+    .seat-pos-8-2 .seat-bet.visible { transform: scale(0.96); }
+    .seat-pos-8-3 .seat-bet { bottom: -20px; right: -22px; transform: scale(0.88); }
+    .seat-pos-8-3 .seat-bet.visible { transform: scale(0.96); }
+    .seat-pos-8-4 .seat-bet { bottom: -26px; left: 50%; transform: translateX(-50%) scale(0.88); }
+    .seat-pos-8-4 .seat-bet.visible { transform: translateX(-50%) scale(0.96); }
+    .seat-pos-8-5 .seat-bet { bottom: -20px; left: -22px; transform: scale(0.88); }
+    .seat-pos-8-5 .seat-bet.visible { transform: scale(0.96); }
+    .seat-pos-8-6 .seat-bet { top: 8px; left: -48px; transform: scale(0.88); }
+    .seat-pos-8-6 .seat-bet.visible { transform: scale(0.96); }
+    .seat-pos-8-7 .seat-bet { top: 6px; left: -48px; transform: scale(0.88); }
+    .seat-pos-8-7 .seat-bet.visible { transform: scale(0.96); }
 
     /* Floating Winner Toast */
     .result-toast {
@@ -2519,6 +2573,7 @@
           <button class="seg-btn" data-val="2">1v1</button>
           <button class="seg-btn" data-val="4">4-Max</button>
           <button class="seg-btn active" data-val="6">6-Max</button>
+          <button class="seg-btn" data-val="8">8-Max</button>
         </div>
       </div>
       <div class="setting-row">
@@ -2636,35 +2691,49 @@
           style: "WSOP Shark (GTO+ Sắc Bén)",
           desc: "Tay chơi chuyên nghiệp chuẩn GTO+: chọn lọc range bài cực kỷ luật theo vị trí, 3-bet/4-bet cân bằng, value bet mỏng ở River và Check-Raise bén trên mặt bài có lợi thế range.",
           tightness: 0.60, aggression: 0.80, bluffFreq: 0.20, callLoose: 0.26,
-          trapBias: 0.18, floatRate: 0.22, overbetRate: 0.22, checkRaiseRate: 0.30, scareBluffRate: 0.24, gearShiftRate: 0.32, blockerBluffRate: 0.36
+          trapBias: 0.18, floatRate: 0.22, overbetRate: 0.22, checkRaiseRate: 0.30, scareBluffRate: 0.24, gearShiftRate: 0.36, blockerBluffRate: 0.36, squeezeRate: 0.30, delayedCbetRate: 0.42
         },
         {
           id: "ai2", name: "Linh LAG", initials: "LL", color: "#9c4221",
           style: "High-Stakes Crusher (Áp Lực Tối Đa)",
           desc: "Chuyên gia bàn High-Stakes đánh áp lực nhiều vòng liên hoàn (double/triple barrel), over-bet cực gắt khi có lợi thế Nuts/Blocker và bẻ gãy đối thủ yếu bóng vía.",
           tightness: 0.36, aggression: 0.90, bluffFreq: 0.34, callLoose: 0.40,
-          trapBias: 0.12, floatRate: 0.36, overbetRate: 0.42, checkRaiseRate: 0.28, scareBluffRate: 0.44, gearShiftRate: 0.42, blockerBluffRate: 0.45
+          trapBias: 0.12, floatRate: 0.36, overbetRate: 0.42, checkRaiseRate: 0.28, scareBluffRate: 0.44, gearShiftRate: 0.48, blockerBluffRate: 0.45, squeezeRate: 0.44, delayedCbetRate: 0.50
         },
         {
           id: "ai3", name: "Hùng Nit", initials: "HN", color: "#3b526b",
           style: "Master Trapper (Bẫy Sâu & Kỷ Luật)",
           desc: "Bậc thầy kỷ luật & đặt bẫy kiểu giải lớn: kiên nhẫn tối đa ở Pre-flop, không bao giờ trả tiền vô ích — nhưng khi trúng bài lớn sẽ Slow-play & Check-Raise khiến đối thủ sập hầm.",
           tightness: 0.72, aggression: 0.56, bluffFreq: 0.11, callLoose: 0.20,
-          trapBias: 0.46, floatRate: 0.14, overbetRate: 0.20, checkRaiseRate: 0.40, scareBluffRate: 0.14, gearShiftRate: 0.24, blockerBluffRate: 0.22
+          trapBias: 0.46, floatRate: 0.14, overbetRate: 0.20, checkRaiseRate: 0.40, scareBluffRate: 0.14, gearShiftRate: 0.28, blockerBluffRate: 0.22, squeezeRate: 0.18, delayedCbetRate: 0.36
         },
         {
           id: "ai4", name: "Trang Call", initials: "TC", color: "#8c5a2b",
           style: "Exploit Floater (Đọc Vị & Phản Đòn)",
           desc: "Cao thủ phòng thủ & phản công: bảo vệ MDF cực chuẩn, Float Flop trong vị trí để cướp Pot ở Turn/River khi đối thủ chậm lại, bắt bluff cực nhạy khi bạn tố quá dày.",
           tightness: 0.40, aggression: 0.62, bluffFreq: 0.22, callLoose: 0.56,
-          trapBias: 0.24, floatRate: 0.46, overbetRate: 0.24, checkRaiseRate: 0.26, scareBluffRate: 0.30, gearShiftRate: 0.36, blockerBluffRate: 0.34
+          trapBias: 0.24, floatRate: 0.48, overbetRate: 0.24, checkRaiseRate: 0.26, scareBluffRate: 0.30, gearShiftRate: 0.40, blockerBluffRate: 0.34, squeezeRate: 0.26, delayedCbetRate: 0.46
         },
         {
           id: "ai5", name: "Đức Pro", initials: "ĐP", color: "#7a2e3a",
           style: "Nosebleed GTO Pro (Cân Bằng Tuyệt Đối)",
           desc: "Đẳng cấp Solver High-Stakes: chiến thuật pha trộn khó đoán tuyệt đối, tối ưu SPR/MDF/Blocker từng street, phân cực River hoàn hảo và thích nghi khai thác sâu lối chơi của bạn.",
           tightness: 0.52, aggression: 0.82, bluffFreq: 0.26, callLoose: 0.34,
-          trapBias: 0.28, floatRate: 0.32, overbetRate: 0.36, checkRaiseRate: 0.34, scareBluffRate: 0.36, gearShiftRate: 0.52, blockerBluffRate: 0.48
+          trapBias: 0.28, floatRate: 0.32, overbetRate: 0.36, checkRaiseRate: 0.34, scareBluffRate: 0.36, gearShiftRate: 0.55, blockerBluffRate: 0.48, squeezeRate: 0.38, delayedCbetRate: 0.52
+        },
+        {
+          id: "ai6", name: "Khánh 3Bet", initials: "K3", color: "#5b3a82",
+          style: "Squeeze & 3-Bet Specialist (Sát Thủ Vị Trí)",
+          desc: "Chuyên gia trừng phạt bàn Full-Ring: cực nhạy các tình huống Squeeze 3-Bet khi có nhiều nhà theo, cướp Blind sắc bén từ CO/BTN và gây áp lực dồn dập ở Turn.",
+          tightness: 0.44, aggression: 0.86, bluffFreq: 0.28, callLoose: 0.30,
+          trapBias: 0.16, floatRate: 0.30, overbetRate: 0.30, checkRaiseRate: 0.32, scareBluffRate: 0.38, gearShiftRate: 0.46, blockerBluffRate: 0.42, squeezeRate: 0.54, delayedCbetRate: 0.48
+        },
+        {
+          id: "ai7", name: "Vy Solver", initials: "VS", color: "#1f6e78",
+          style: "River Exploiter (Biến Hóa & Tấn Công Capped Range)",
+          desc: "Cao thủ khai thác Range bị giới hạn: rất giỏi Check-back cân bằng ở Flop để tung Delayed C-Bet ở Turn, Value Bet cực mỏng và Over-bet Blocker lạnh lùng ở River.",
+          tightness: 0.54, aggression: 0.78, bluffFreq: 0.24, callLoose: 0.36,
+          trapBias: 0.34, floatRate: 0.38, overbetRate: 0.40, checkRaiseRate: 0.36, scareBluffRate: 0.34, gearShiftRate: 0.50, blockerBluffRate: 0.52, squeezeRate: 0.34, delayedCbetRate: 0.62
         }
       ];
 
@@ -3097,9 +3166,11 @@
         const seatMap = {
           2: [0, 3],
           4: [0, 1, 3, 5],
-          6: [0, 1, 2, 3, 4, 5]
+          6: [0, 1, 2, 3, 4, 5],
+          8: [0, "8-1", "8-2", "8-3", "8-4", "8-5", "8-6", "8-7"]
         };
         const positions = seatMap[state.config.playerCount] || seatMap[6];
+        elApp.classList.toggle("table-8max", positions.length === 8);
         state.players = [];
 
         state.players.push({
@@ -3190,9 +3261,11 @@
           p.lastActionType = null;
           p._floatedFlop = false;
           p._checkedToTrap = false;
+          p._checkedBackFlop = false;
+          p._barreledStreets = 0;
           if (!p.isHuman && p.profile) {
-            if (!p.gear || Math.random() < (p.profile.gearShiftRate || 0.25)) {
-              const gears = ["normal", "normal", "aggressive", "tight", "tricky"];
+            if (!p.gear || Math.random() < (p.profile.gearShiftRate || 0.32)) {
+              const gears = ["normal", "normal", "aggressive", "tight", "tricky", "exploitative"];
               p.gear = gears[Math.floor(Math.random() * gears.length)];
             }
           }
@@ -4171,65 +4244,71 @@
         }
       }
 
-      function shouldUseApiForTurn(ai, strength, toCall, posLabel) {
+      function shouldUseApiForTurn(ai, strength, toCall, posLabel, pfHand) {
         if (!isApiReady()) return false;
         if (state.api.routing === "all") return true;
-        // Smart Routing Pro: use API on ALL postflop streets + all strategic preflop decisions
+        // Smart Routing Pro: use API on ALL postflop streets + meaningful preflop spots (skip obvious 8-max trash folds for snappy pace)
         if (state.phase !== "PREFLOP") return true;
-        if (toCall >= state.config.bb * 2) return strength >= 0.28; // facing raise/3-bet with playable or squeeze hand
-        if (posLabel === "BTN" || posLabel === "CO" || posLabel === "SB") return strength >= 0.30; // blind steal / ISO spots
-        return strength >= 0.38;
+        const tier = pfHand ? pfHand.tier : 4;
+        if (tier <= 3) return true;
+        if (tier === 4) return toCall <= state.config.bb * 6 || posLabel === "BTN" || posLabel === "CO" || posLabel === "BB";
+        if (tier === 5) return (posLabel === "BTN" || posLabel === "CO" || posLabel === "SB" || posLabel === "BB") && toCall <= state.config.bb * 3;
+        return toCall === 0; // BB free check/iso
       }
 
       async function callExternalAiApi(ai, ctx, extraOpts = {}) {
-        const recentActions = state.handLog.slice(-10).map(e => `[${e.phase}] ${e.actorName}: ${e.actionText}`).join(" | ");
+        const recentActions = state.handLog.slice(-12).map(e => `[${e.phase}] ${e.actorName}: ${e.actionText}`).join(" | ");
         const heroVpip = state.stats.hands >= 3 ? Math.round((state.stats.vpipCount / state.stats.hands) * 100) : null;
         const heroPfr = state.stats.hands >= 3 ? Math.round((state.stats.pfrCount / state.stats.hands) * 100) : null;
         const heroRead = heroVpip === null
           ? "Chưa đủ dữ liệu"
           : heroVpip > 42
-            ? "Chơi lỏng/hay theo (khai thác: giảm bluff, value bet dày hơn)"
+            ? "Chơi lỏng/hay theo (khai thác: giảm bluff, value bet dày & to hơn)"
             : heroVpip < 22
-              ? "Chơi chặt/Nit (khai thác: cướp blind & bluff nhiều hơn, tôn trọng cú raise lớn)"
+              ? "Chơi chặt/Nit (khai thác: cướp blind, 3-bet light & barrel nhiều hơn; tôn trọng cú raise lớn)"
               : heroPfr > 26
                 ? "Rất hổ báo (khai thác: đặt bẫy slow-play/check-raise & bluff-catch rộng hơn)"
-                : "Cân bằng (đánh chuẩn GTO+ & ép vị trí)";
+                : "Cân bằng (đánh chuẩn GTO+ & biến hóa theo vị trí/mặt bài)";
 
         const spr = ctx.spr !== undefined ? ctx.spr : computeSPR(ai.stack, state.pot);
         const mdf = ctx.mdf !== undefined ? ctx.mdf : computeMDF(state.pot, ctx.toCall);
         const blockers = ctx.blockers || analyzeBlockers(ai.cards, state.community, ctx.texture || { wetness: 0 });
         const diffName = (AI_DIFFICULTY[state.config.difficulty] || AI_DIFFICULTY[4]).name;
+        const tableSize = `${state.players.length}-Max`;
+        const potType = ctx.activeCount >= 2 ? `Multiway (${ctx.activeCount + 1} người)` : "Heads-Up (1v1)";
 
         const prompt = [
-          `BẠN LÀ TAY CHƠI POKER CHUYÊN NGHIỆP ĐẲNG CẤP CAO (High-Stakes NL500+ / WSOP Pro).`,
-          `Nhân vật: ${ai.name} — Phong cách: ${ai.profile.style} (Nhịp ván này: ${ai.gear || "normal"}, Cấp bàn: ${diffName}).`,
+          `BẠN LÀ TAY CHƠI POKER CHUYÊN NGHIỆP ĐẲNG CẤP WSOP / HIGH-STAKES NL500+.`,
+          `Nhân vật: ${ai.name} — Phong cách: ${ai.profile.style} (Nhịp ván này: ${ai.gear || "normal"} | Bàn ${tableSize} | Cấp: ${diffName}).`,
           `Sở trường: ${ai.profile.desc}`,
           ``,
-          `=== DỮ LIỆU VÁN BÀI HIỆN TẠI ===`,
-          `- Vòng: ${state.phase} | Vị trí của bạn: ${ctx.posLabel} | Người tố Pre-flop (PFA): ${state.preflopAggressorId === ai.id ? "CHÍNH BẠN" : state.preflopAggressorId ? "Đối thủ" : "Chưa có"}`,
-          `- Bài tẩy của bạn: ${formatCardsShort(ai.cards)} (${ctx.handLabel})`,
-          `- Bài chung: ${state.community.length ? formatCardsShort(state.community) : "Chưa chia"} (${ctx.texture.label || "Pre-flop"}, độ ướt ${Math.round(ctx.texture.wetness * 100)}%)`,
-          `- Số đối thủ còn lại: ${ctx.activeCount} | Stack của bạn: $${ai.stack} | Pot: $${state.pot} | SPR: ${spr}`,
+          `=== TÌNH HUỐNG VÁN BÀI HIỆN TẠI ===`,
+          `- Vòng: ${state.phase} | Thế trận: ${ctx.spotTag || state.phase} | Kiểu Pot: ${potType}`,
+          `- Vị trí của bạn: ${ctx.posLabel} (${ctx.isIP ? "Có vị trí IP" : "Bất lợi vị trí OOP"}) | PFA: ${state.preflopAggressorId === ai.id ? "CHÍNH BẠN" : state.preflopAggressorId ? "Đối thủ" : "Chưa có"}`,
+          `- Bài tẩy của bạn: ${formatCardsShort(ai.cards)} → ${ctx.handClassLabel || ctx.handLabel}`,
+          `- Bài chung: ${state.community.length ? formatCardsShort(state.community) : "Chưa chia"} (${ctx.texture.label || "Pre-flop"}, độ ướt ${Math.round(ctx.texture.wetness * 100)}%${ctx.dangerNote ? ` | ${ctx.dangerNote}` : ""})`,
+          `- Stack của bạn: $${ai.stack} (${Math.round(ai.stack / state.config.bb)}BB) | Pot: $${state.pot} | SPR: ${spr}`,
           `- Cần theo (toCall): $${ctx.toCall} | Pot Odds: ${Math.round(ctx.potOdds * 100)}% | MDF phòng thủ: ${Math.round(mdf * 100)}%`,
           `- Nếu cược/tố (raise): Tối thiểu $${ctx.minRaiseTo}, Tối đa (All-In) $${ai.bet + ai.stack}`,
-          `- Equity (Monte Carlo): ~${Math.round(ctx.strength * 100)}% | Bài đợi: ${ctx.draws.label || "Không"} | Blockers: ${blockers.label}`,
-          heroVpip !== null ? `- Phân tích Hero (người chơi thật): VPIP ${heroVpip}%, PFR ${heroPfr}% (${state.stats.hands} ván) → ${heroRead}` : "",
+          `- Equity: ~${Math.round(ctx.strength * 100)}% | Bài đợi: ${ctx.draws.label || "Không"} | Blockers: ${blockers.label}`,
+          ctx.tacticalCue ? `- Tín hiệu chiến thuật đặc biệt: ${ctx.tacticalCue}` : "",
+          heroVpip !== null ? `- Đọc Hero (người chơi thật): VPIP ${heroVpip}%, PFR ${heroPfr}% (${state.stats.hands} ván) → ${heroRead}` : "",
           recentActions ? `- Lịch sử diễn biến: ${recentActions}` : "",
           ``,
-          `=== NGUYÊN TẮC ĐÁNH CỦA CAO THỦ CHUYÊN NGHIỆP ===`,
-          `1. Tuyệt đối KHÔNG đánh thụ động/ngây ngô. Pre-flop không limp bài yếu; dùng 3-bet/squeeze hợp lý theo vị trí và range.`,
-          `2. Post-flop áp dụng Range Advantage & Board Texture: mặt bài khô ưu tiên C-bet nhỏ 33-40% Pot; mặt bài ướt cược bảo vệ 65-80% Pot; River phân cực (Over-bet 105-135% Pot với Nuts hoặc Nut-Flush Blocker bluff, thin value bet 40-55% với bài trung bình-mạnh).`,
-          `3. Khi SPR ≤ 3 với bài mạnh (Top Pair trở lên / 2 đôi / Sám), sẵn sàng commit stack hoặc All-In. Khi đối mặt cược lớn, kết hợp Equity + MDF + Blocker để quyết định Call/Check-Raise/Fold kỷ luật.`,
-          `4. Khai thác triệt để điểm yếu của Hero và giữ đúng cá tính sắc bén của ${ai.name}.`,
+          `=== TƯ DUY BIẾN HÓA CỦA CAO THỦ WSOP ===`,
+          `1. Đánh BIẾN HÓA theo đúng tình huống từng hand (không đánh máy móc): Pre-flop biết chọn Range chuẩn bàn ${tableSize}, trừng phạt người Limp/Call bằng 3-Bet Squeeze, 3-Bet Bluff chọn lọc bằng Blocker (A5s/A4s/KJs) hoặc Flat Call săn Sám khi sâu chip.`,
+          `2. Multiway (${ctx.activeCount >= 2 ? "ĐANG MULTIWAY — cẩn thận giảm Bluff tay trắng, ưu tiên Value & bài đợi mạnh" : "ĐANG HEADS-UP — tự do biến hóa: Float, Delayed C-Bet, Check-Raise, Thin Value, Over-bet phân cực"}).`,
+          `3. Post-flop xử lý sắc bén theo sức mạnh tương đối & độ nguy hiểm mặt bài: mặt khô Range C-Bet 33% Pot; mặt ướt cược bảo vệ 65–80%; bài trung bình biết Check Pot Control; gặp mặt 4 lá đồng chất / 4 lá sát sảnh mà không có bài lớn thì biết Fold kỷ luật; River dùng Thin Value 40–55% hoặc Over-bet 110–135% khi Nuts / có Nut-Flush Blocker.`,
+          `4. Khai thác triệt để Hero và giữ đúng bản sắc sắc sảo của ${ai.name}.`,
           ``,
           `Trả về DUY NHẤT JSON hợp lệ (không markdown):`,
-          `{"action":"fold"|"check"|"call"|"raise","raiseTo":${ctx.minRaiseTo},"thought":"1 câu tiếng Việt ngắn gọn (<22 từ) thể hiện tư duy Pro (GTO/Blocker/SPR/Exploit)"}`
+          `{"action":"fold"|"check"|"call"|"raise","raiseTo":${ctx.minRaiseTo},"thought":"1 câu tiếng Việt ngắn gọn (<22 từ) thể hiện tư duy Pro biến hóa (Squeeze/C-Bet/Trap/Blocker/Exploit)"}`
         ].filter(Boolean).join("\n");
 
         const parsed = await callLlmJson(prompt, {
           maxTokens: 512,
           timeoutMs: 9000,
-          systemPrompt: "You are a world-class high-stakes Texas Hold'em Poker Pro (WSOP/NL500+ GTO+Exploitative). Play ruthlessly, accurately, and strategically. Reply with strictly valid JSON only.",
+          systemPrompt: "You are a world-class high-stakes Texas Hold'em Poker Pro (WSOP/NL500+ GTO+Exploitative). Adapt creatively and dynamically to every specific hand situation (multiway vs heads-up, stack depth, board danger, squeeze, delayed c-bet, check-raise traps, blocker bluffs). Reply with strictly valid JSON only.",
           ...extraOpts
         });
         if (!parsed) return null;
@@ -4250,247 +4329,388 @@
         const diff = AI_DIFFICULTY[state.config.difficulty] || AI_DIFFICULTY[4];
         const toCall = Math.max(0, state.currentBet - ai.bet);
         const activeCount = Math.max(1, getActivePlayers().length - 1);
+        const isMultiway = activeCount >= 2;
         const potOdds = toCall > 0 ? toCall / (state.pot + toCall) : 0;
         const canRaise = ai.stack > toCall;
-        const minRaiseTo = state.currentBet + state.minRaise;
-        const spr = computeSPR(ai.stack, state.pot);
+        const maxTotal = ai.bet + ai.stack;
+        const minRaiseTo = Math.min(maxTotal, Math.max(state.config.bb, state.currentBet + state.minRaise));
+        const clampAiRaise = v => Math.max(minRaiseTo, Math.min(maxTotal, roundChip(v)));
+        const spr = computeSPR(ai.stack, Math.max(state.pot, state.config.bb));
         const mdf = computeMDF(state.pot, toCall);
+        const aiBB = Math.max(1, Math.round((ai.stack + ai.bet) / state.config.bb));
 
-        // Dynamic Gear-Shifting modifiers (makes each AI flexible & unpredictable)
+        // Dynamic Gear-Shifting modifiers (makes each AI flexible & unpredictable hand-to-hand)
         const gear = ai.gear || "normal";
         let gTight = prof.tightness;
         let gAggr = prof.aggression;
         let gBluff = prof.bluffFreq;
-        let gTrap = prof.trapBias || 0.16;
+        let gTrap = prof.trapBias || 0.18;
         if (gear === "aggressive") {
           gTight -= 0.07; gAggr += 0.10; gBluff += 0.08;
         } else if (gear === "tight") {
           gTight += 0.08; gAggr -= 0.05; gBluff -= 0.04;
         } else if (gear === "tricky") {
           gTrap += 0.16; gBluff += 0.06;
+        } else if (gear === "exploitative") {
+          gAggr += 0.06; gTrap += 0.08;
         }
         gTight = Math.max(0.16, Math.min(0.86, gTight));
-        gAggr = Math.max(0.25, Math.min(0.95, gAggr));
+        gAggr = Math.max(0.25, Math.min(0.96, gAggr));
 
-        // 1. Hand Strength / Equity
-        let strength = 0.5;
-        if (state.phase === "PREFLOP") {
-          strength = preflopStrength(ai.cards[0], ai.cards[1]);
-        } else {
-          strength = estimateEquity(ai.cards, state.community, activeCount, diff.mcIter);
-        }
-
-        // 2. Positional Awareness (UTG -> MP -> CO -> BTN)
+        // 1. Authentic Full-Ring / 6-Max Position & IP/OOP status
         const n = state.players.length;
         const idx = state.players.indexOf(ai);
-        const relPos = (idx - state.dealerIdx + n) % n;
-        const posLabel = relPos === 0 ? "BTN" : relPos === 1 ? "SB" : relPos === 2 ? "BB" : (n >= 4 && relPos === n - 1) ? "CO" : "EP/MP";
-        const texturePre = analyzeBoardTexture(state.community);
-        const drawsPre = detectDraws(ai.cards, state.community);
-        const blockersPre = analyzeBlockers(ai.cards, state.community, texturePre);
+        const posLabel = getPlayerPositionLabel(idx);
+        const isBTN = posLabel === "BTN" || posLabel === "BTN/SB";
+        const isCO = posLabel === "CO";
+        const isHJ = posLabel === "HJ";
+        const isLatePos = isBTN || isCO;
+        const isEarlyPos = posLabel === "UTG" || posLabel === "UTG+1";
+
+        const postOrder = i => (i - (state.dealerIdx + 1) + n) % n;
+        const myPostOrd = postOrder(idx);
+        const otherActives = getActivePlayers().filter(p => p.id !== ai.id);
+        const isIP = otherActives.length > 0 && otherActives.every(p => myPostOrd > postOrder(state.players.indexOf(p)));
+        const isPFA = state.preflopAggressorId === ai.id;
+
+        // 2. Hand Strength, True WSOP Hand Classification, Texture, Draws & Blockers
+        const evalRes = evaluateBestHand([...ai.cards, ...state.community]);
+        const texture = analyzeBoardTexture(state.community);
+        const draws = detectDraws(ai.cards, state.community);
+        const blockers = analyzeBlockers(ai.cards, state.community, texture);
+        const pfHand = classifyPreflopHand(ai.cards);
+        const handClass = state.phase !== "PREFLOP"
+          ? classifyPostflopHand(ai.cards, state.community, evalRes, texture, draws)
+          : null;
+
+        let strength = state.phase === "PREFLOP"
+          ? preflopStrength(ai.cards[0], ai.cards[1])
+          : estimateEquity(ai.cards, state.community, activeCount, diff.mcIter);
+
+        // Detect Preflop Spot & Squeeze / Postflop Situational Cues
+        const pfEvents = state.handLog.filter(e => e.phase === "PREFLOP");
+        const pfRaises = pfEvents.filter(e => (e.actionType === "raise" || e.actionType === "allin") && !String(e.actionText || "").startsWith("Đặt"));
+        const pfCallers = pfEvents.filter(e => e.actionType === "call" && e.actorId !== ai.id);
+        const isSqueezeSpot = state.phase === "PREFLOP" && pfRaises.length === 1 && pfCallers.length >= 1;
+        const isDelayedCbetSpot = state.phase === "TURN" && toCall === 0 && ai._checkedBackFlop;
+        const isTurnProbeSpot = (state.phase === "TURN" || state.phase === "RIVER") && toCall === 0 && !isPFA && state.handLog.filter(e => e.phase === "FLOP" && (e.actionType === "raise" || e.actionType === "allin")).length === 0;
+
+        const spotTag = state.phase === "PREFLOP"
+          ? (pfRaises.length === 0 ? (toCall === 0 ? "BB_FREE" : pfCallers.length > 0 ? "VS_LIMP" : "RFI") : pfRaises.length === 1 ? (isSqueezeSpot ? "SQUEEZE_SPOT" : "VS_OPEN") : pfRaises.length === 2 ? "VS_3BET" : "VS_4BET_PLUS")
+          : (toCall === 0 ? (isDelayedCbetSpot ? "DELAYED_CBET" : isTurnProbeSpot ? "CAPPED_PROBE" : isPFA ? "PFA_CBET" : "CHECKED_TO") : "FACING_BET");
+
+        const tacticalCues = [];
+        if (isSqueezeSpot) tacticalCues.push(`Cơ hội 3-Bet Squeeze (${pfCallers.length} nhà đã Call sau cú Open)`);
+        if (isDelayedCbetSpot) tacticalCues.push("Đã Check-back Flop — có thể tung Delayed C-Bet ở Turn");
+        if (isTurnProbeSpot) tacticalCues.push("Flop cả bàn Check → Range đối thủ bị giới hạn (Capped), có thể Probe tấn công");
+        if (ai._floatedFlop && state.phase === "TURN" && toCall === 0) tacticalCues.push("Đã Float ở Flop và đối thủ Check Turn → cơ hội cướp Pot!");
+        if (ai._checkedToTrap && toCall > 0) tacticalCues.push("Đã gài bẫy Check trước đó → cân nhắc Check-Raise!");
 
         // Hybrid External AI API Path (World-Class Pro LLM reasoning)
-        if (shouldUseApiForTurn(ai, strength, toCall, posLabel)) {
+        if (shouldUseApiForTurn(ai, strength, toCall, posLabel, pfHand)) {
           const handSnap = state.handNumber;
           const turnSnap = state.turnIdx;
           const seatRef = seatDomMap.get(ai.id);
           const badgeEl = seatRef ? seatRef.root.querySelector(".turn-badge") : null;
           if (badgeEl) badgeEl.textContent = "🤖 PRO ĐANG TÍNH...";
 
-          const handLabel = evaluateBestHand([...ai.cards, ...state.community]).label;
           const apiDecision = await callExternalAiApi(ai, {
-            posLabel, activeCount, toCall, potOdds, minRaiseTo, strength,
-            handLabel, texture: texturePre, draws: drawsPre, blockers: blockersPre, spr, mdf
+            posLabel, isIP, activeCount, toCall, potOdds, minRaiseTo, strength,
+            handLabel: evalRes.label,
+            handClassLabel: state.phase === "PREFLOP" ? `${pfHand.code} • ${pfHand.group}` : handClass.subLabel,
+            dangerNote: handClass ? handClass.dangerNote : "",
+            spotTag,
+            tacticalCue: tacticalCues.join("; "),
+            texture, draws, blockers, spr, mdf
           });
 
           if (badgeEl) badgeEl.textContent = "ĐANG CHƠI";
-          // Abort if hand/turn changed while waiting for network
           if (state.handNumber !== handSnap || state.turnIdx !== turnSnap || state.phase === "SHOWDOWN") return;
 
           if (apiDecision) {
             let act = apiDecision.action;
-            if (toCall === 0 && act === "fold") act = "check";
-            if (toCall === 0 && act === "call") act = "check";
+            if (toCall === 0 && (act === "fold" || act === "call")) act = "check";
             if (toCall > 0 && act === "check") act = "call";
             if (act === "raise" && !canRaise) act = toCall > 0 ? "call" : "check";
 
-            const maxTotal = ai.bet + ai.stack;
-            const targetRaise = act === "raise"
-              ? Math.min(maxTotal, Math.max(minRaiseTo, roundChip(apiDecision.raiseTo)))
-              : 0;
+            if (state.phase === "FLOP" && act === "check" && toCall === 0 && isPFA) ai._checkedBackFlop = true;
+            if (act === "raise") ai._barreledStreets = (ai._barreledStreets || 0) + 1;
+            const targetRaise = act === "raise" ? clampAiRaise(apiDecision.raiseTo) : 0;
             applyAction(ai, act, targetRaise, apiDecision.thought);
             return;
           }
         }
 
-        const isBTN = relPos === 0;
-        const isCO = n >= 4 && relPos === n - 1;
-        const isLatePos = isBTN || isCO;
-        const isEarlyPos = n >= 5 && (relPos === 3 || relPos === 4);
+        // 3. Beginner Mistake Injection (Level 1-2 only)
+        if (diff.mistakeRate > 0 && Math.random() < diff.mistakeRate) {
+          if (toCall === 0) {
+            if (Math.random() < 0.35 && canRaise) applyAction(ai, "raise", clampAiRaise(state.pot * 0.4));
+            else applyAction(ai, "check");
+            return;
+          }
+          if (toCall <= state.pot * 0.8 && Math.random() < 0.65) applyAction(ai, "call");
+          else applyAction(ai, "fold");
+          return;
+        }
 
-        let posAdj = 0;
-        if (isBTN) posAdj = 0.08;
-        else if (isCO) posAdj = 0.048;
-        else if (isEarlyPos) posAdj = -0.055;
-        strength += posAdj * diff.posWeight;
-
-        // 3. Board Texture, Scare Cards, Blockers, Draws, C-Bet & Exploitative Hero Profiling
-        const texture = texturePre;
-        const draws = drawsPre;
-        const blockers = blockersPre;
         const exploit = getHeroExploitAdjustments(diff.adaptStrength);
-        const isPFA = state.preflopAggressorId === ai.id;
-        const lastCard = state.community.length >= 4 ? state.community[state.community.length - 1] : null;
-        const isScareCard = lastCard && (lastCard.rank >= 13 || texture.flushThreat >= 0.72 || texture.straightThreat >= 0.6);
 
-        // Slight controlled noise scaled by difficulty
+        /* ================= LOCAL PRO PRE-FLOP ENGINE (8-MAX / 6-MAX AWARE) ================= */
+        if (state.phase === "PREFLOP" && diff.boardAware >= 0.7) {
+          const isShort = aiBB <= 13;
+          const openMult = isBTN ? 2.3 : isCO ? 2.5 : posLabel === "SB" ? 3.0 : 2.7;
+          const openTarget = clampAiRaise(state.config.bb * (openMult + (Math.random() - 0.5) * 0.3));
+          const isoTarget = clampAiRaise(state.config.bb * (3.2 + pfCallers.length));
+
+          if (pfRaises.length === 0) {
+            // Unopened RFI, VS_LIMP, or BB Free
+            if (toCall === 0) {
+              // BB Free: Iso-raise strong hands or tricky bluffs, check rest
+              if (canRaise && (pfHand.tier <= 2 || (pfHand.tier === 3 && Math.random() < gAggr) || (pfHand.isWheelBlocker && Math.random() < gBluff))) {
+                applyAction(ai, "raise", isoTarget);
+                return;
+              }
+              applyAction(ai, "check");
+              return;
+            }
+            const posTierLimit =
+              posLabel === "UTG" ? (gTight < 0.44 ? 3 : 2) :
+              posLabel === "UTG+1" ? 3 :
+              (posLabel === "LJ" || posLabel === "MP") ? (gTight < 0.50 ? 4 : 3) :
+              (posLabel === "HJ" || posLabel === "CO") ? 4 :
+              5; // BTN / SB
+
+            const extraLooseOpen = pfHand.tier === posTierLimit + 1 && (isLatePos || posLabel === "SB") && Math.random() < (gAggr * 0.42 + gBluff * 0.5);
+            if (canRaise && (pfHand.tier <= posTierLimit || extraLooseOpen)) {
+              const target = (isShort && pfHand.tier <= 3) ? maxTotal : (pfCallers.length > 0 ? isoTarget : openTarget);
+              applyAction(ai, "raise", target);
+              return;
+            }
+            // Rare IP over-limp with small pairs / suited connectors behind limpers
+            if (pfCallers.length > 0 && isLatePos && pfHand.tier === 4 && (pfHand.isPair || pfHand.isSuitedConnector) && Math.random() < 0.45) {
+              applyAction(ai, "call");
+              return;
+            }
+            applyAction(ai, "fold");
+            return;
+          }
+
+          if (pfRaises.length === 1) {
+            // Facing Single Open (or Squeeze Opportunity!)
+            const openBB = state.currentBet / state.config.bb;
+            const squeezeMult = isSqueezeSpot ? (4.0 + pfCallers.length * 0.6) : (isIP ? 3.0 : 3.5);
+            const threeBetTarget = clampAiRaise(Math.max(minRaiseTo, state.currentBet * squeezeMult));
+
+            const val3Bet = pfHand.tier === 1 || (pfHand.tier === 2 && Math.random() < (0.62 + gAggr * 0.35));
+            const squeezeLight = isSqueezeSpot && (pfHand.isWheelBlocker || pfHand.tier === 3) && Math.random() < ((prof.squeezeRate || 0.30) + gBluff * 0.4);
+            const bluff3Bet = !isSqueezeSpot && (pfHand.isWheelBlocker || (pfHand.isSuitedConnector && isLatePos)) && Math.random() < (gBluff * 0.9 + (gear === "aggressive" ? 0.14 : 0));
+
+            if (canRaise && (val3Bet || squeezeLight || bluff3Bet)) {
+              applyAction(ai, "raise", (isShort && pfHand.tier <= 2) ? maxTotal : threeBetTarget);
+              return;
+            }
+
+            // Call Open (IP flat, Set-Mining pairs, BB Defense)
+            const canSetMine = pfHand.isPair && aiBB >= 16 && openBB <= 4.0;
+            const canCallTier =
+              pfHand.tier <= 2 ||
+              (pfHand.tier === 3 && (isLatePos || posLabel === "BB" || Math.random() < (0.55 + prof.callLoose * 0.4))) ||
+              (pfHand.tier === 4 && !pfHand.dominatedRisk && (isLatePos || posLabel === "BB" || canSetMine) && openBB <= 3.8) ||
+              (posLabel === "BB" && pfHand.tier === 5 && openBB <= 3.0 && Math.random() < (0.52 + prof.callLoose * 0.45));
+
+            if (canCallTier && (potOdds <= 0.38 || pfHand.tier <= 2)) {
+              applyAction(ai, "call");
+              return;
+            }
+            applyAction(ai, "fold");
+            return;
+          }
+
+          // Facing 3-Bet or 4-Bet+
+          const fourBetTarget = clampAiRaise(Math.max(minRaiseTo, state.currentBet * 2.5));
+          if (canRaise && (pfHand.tier === 1 || (pfHand.isWheelBlocker && pfRaises.length === 2 && Math.random() < (gBluff * 0.45)))) {
+            applyAction(ai, "raise", (aiBB <= 36 || pfRaises.length >= 3) ? maxTotal : fourBetTarget);
+            return;
+          }
+          if (pfHand.tier === 1 || (pfRaises.length === 2 && (pfHand.tier === 2 || (pfHand.tier === 3 && isIP && potOdds <= 0.34)))) {
+            applyAction(ai, "call");
+            return;
+          }
+          applyAction(ai, "fold");
+          return;
+        }
+
+        /* ================= LOCAL PRO POST-FLOP SITUATIONAL ENGINE ================= */
+        let posAdj = isBTN ? 0.07 : isCO ? 0.045 : isHJ ? 0.02 : isEarlyPos ? -0.05 : 0;
+        strength += posAdj * diff.posWeight;
         const noise = (Math.random() - 0.5) * diff.noise;
         const perceived = Math.max(0.04, Math.min(0.99, strength + noise));
 
-        // 4. Beginner Mistake Injection (Level 1-2 only)
-        if (diff.mistakeRate > 0 && Math.random() < diff.mistakeRate) {
-          if (toCall === 0) {
-            if (Math.random() < 0.35 && canRaise) {
-              applyAction(ai, "raise", roundChip(Math.max(state.config.bb, state.pot * 0.4)));
-            } else {
-              applyAction(ai, "check");
-            }
-            return;
-          } else {
-            if (toCall <= state.pot * 0.8 && Math.random() < 0.65) {
-              applyAction(ai, "call");
-            } else {
-              applyAction(ai, "fold");
-            }
-            return;
-          }
-        }
+        const hTier = handClass ? handClass.tier : "MEDIUM";
+        const isDangerBoard = !!(handClass && (handClass.fourFlush || handClass.fourStraight));
+        const lastCard = state.community.length >= 4 ? state.community[state.community.length - 1] : null;
+        const isScareCard = lastCard && (lastCard.rank >= 13 || texture.flushThreat >= 0.72 || texture.straightThreat >= 0.6);
 
-        // Compute effective bluff, blocker-bluff, scare-card bluff, semi-bluff & float-stab intent
-        const effBluffFreq = Math.max(0.03, gBluff * diff.bluffMult + exploit.bluffDelta);
-        const wantsSemiBluff = draws.strongDraw && Math.random() < (0.54 * diff.semiBluffSkill + gAggr * 0.25);
-        const wantsBlockerBluff = state.phase === "RIVER" && blockers.nutFlushBlocker && perceived < 0.35 && Math.random() < ((prof.blockerBluffRate || 0.35) * diff.boardAware);
-        const wantsScareBluff = isScareCard && perceived < 0.42 && Math.random() < ((prof.scareBluffRate || 0.20) * diff.boardAware + effBluffFreq * 0.4);
-        const wantsFloatStab = ai._floatedFlop && state.phase === "TURN" && toCall === 0 && Math.random() < ((prof.floatRate || 0.24) + 0.38 * diff.boardAware);
-        const wantsRiverPolarBluff = wantsBlockerBluff || (state.phase === "RIVER" && perceived < 0.28 && Math.random() < (effBluffFreq * (diff.boardAware * 0.85 + 0.3)));
-        const wantsBluff = wantsSemiBluff || wantsScareBluff || wantsFloatStab || wantsRiverPolarBluff || (Math.random() < effBluffFreq && (state.phase !== "PREFLOP" || isLatePos));
+        // Multiway bluff dampener (Pro AIs bluff much less into 3-5 opponents in 8-Max!)
+        const mwBluffScale = isMultiway ? 0.48 : 1.0;
+        const effBluffFreq = Math.max(0.02, (gBluff * diff.bluffMult + exploit.bluffDelta) * mwBluffScale);
 
-        // 5. Slow-play / Check-Raise Trap decision (Pro Trapper / GTO Chameleon)
-        const isMonster = state.phase !== "PREFLOP" && state.phase !== "RIVER" && perceived > 0.83;
-        const trapChance = Math.min(0.68, (diff.trapFreq * 0.65 + gTrap * 0.85 + exploit.trapDelta));
-        const shouldTrap = isMonster && texture.wetness < 0.55 && spr > 2.2 && Math.random() < trapChance;
+        const wantsSemiBluff = (hTier === "STRONG_DRAW" || draws.strongDraw) && state.phase !== "RIVER" && Math.random() < (0.58 * diff.semiBluffSkill + gAggr * 0.24) * (isMultiway ? 0.72 : 1.0);
+        const wantsBlockerBluff = state.phase === "RIVER" && !isMultiway && blockers.nutFlushBlocker && (hTier === "AIR" || hTier === "WEAK_PAIR") && Math.random() < ((prof.blockerBluffRate || 0.36) * diff.boardAware);
+        const wantsScareBluff = isScareCard && !isMultiway && (hTier === "AIR" || hTier === "DRAW") && Math.random() < ((prof.scareBluffRate || 0.22) * diff.boardAware + effBluffFreq * 0.35);
+        const wantsFloatStab = ai._floatedFlop && state.phase === "TURN" && toCall === 0 && Math.random() < ((prof.floatRate || 0.28) + 0.36 * diff.boardAware) * mwBluffScale;
+        const wantsDelayedCbet = (isDelayedCbetSpot || isTurnProbeSpot) && toCall === 0 && (hTier !== "AIR" || Math.random() < ((prof.delayedCbetRate || 0.44) * mwBluffScale)) && Math.random() < (prof.delayedCbetRate || 0.44);
+        const wantsRiverPolarBluff = wantsBlockerBluff || (state.phase === "RIVER" && !isMultiway && hTier === "AIR" && Math.random() < (effBluffFreq * (diff.boardAware * 0.85 + 0.25)));
+        const wantsBluff = wantsSemiBluff || wantsScareBluff || wantsFloatStab || wantsRiverPolarBluff || wantsDelayedCbet;
 
-        // 6. Pro Mixed-Strategy Bet Sizing (Range-bet 33%, Protection 68%, Polarized Overbet 115-135%)
+        // Slow-play / Check-Raise Trap with Nuts/Monster on dry boards
+        const isMonsterHand = hTier === "NUTS" || hTier === "MONSTER";
+        const trapChance = Math.min(0.65, (diff.trapFreq * 0.6 + gTrap * 0.85 + exploit.trapDelta) * (isMultiway ? 0.55 : 1.0));
+        const shouldTrap = isMonsterHand && state.phase !== "RIVER" && texture.wetness < 0.48 && spr > 2.2 && Math.random() < trapChance;
+
+        // Dynamic Bet Sizing based on Board Texture, Hand Class & Polarization
         const wetSizingBonus = texture.wetness * 0.28 * diff.boardAware;
         let sizingMult = 0.50 + wetSizingBonus + exploit.valueSizeDelta + (Math.random() - 0.5) * 0.14;
-        const wantsOverbet = state.phase !== "PREFLOP" && (perceived > 0.84 || wantsRiverPolarBluff || wantsScareBluff) && Math.random() < ((prof.overbetRate || 0.22) * diff.boardAware);
-        if (wantsOverbet) {
-          sizingMult = 1.08 + Math.random() * 0.28;
-        }
-        // Low-SPR commitment shove with strong hands
-        const wantsLowSprJam = state.phase !== "PREFLOP" && spr <= 2.4 && perceived > 0.72 && diff.boardAware >= 0.8;
+        const wantsOverbet = (hTier === "NUTS" || (hTier === "MONSTER" && state.phase === "RIVER") || wantsRiverPolarBluff || wantsScareBluff) && !isMultiway && Math.random() < ((prof.overbetRate || 0.26) * diff.boardAware);
+        if (wantsOverbet) sizingMult = 1.10 + Math.random() * 0.28;
+        const wantsLowSprJam = spr <= 2.3 && (isMonsterHand || (hTier === "STRONG" && !isDangerBoard)) && diff.boardAware >= 0.8;
 
-        const baseSizing = state.phase === "PREFLOP"
-          ? (isLatePos ? (2.3 + Math.random() * 0.5) : (2.8 + Math.random() * 0.5)) * state.config.bb
-          : wantsLowSprJam
-            ? ai.bet + ai.stack
-            : state.pot * Math.max(0.33, Math.min(1.38, sizingMult));
+        const baseSizing = wantsLowSprJam
+          ? maxTotal
+          : state.pot * Math.max(0.33, Math.min(1.40, sizingMult));
 
-        /* ---------- BRANCH A: NO BET TO CALL (CHECK OR BET) ---------- */
+        /* ---------- POST-FLOP BRANCH A: CHECKED TO AI (toCall === 0) ---------- */
         if (toCall === 0) {
           if (shouldTrap) {
             ai._checkedToTrap = true;
+            if (state.phase === "FLOP" && isPFA) ai._checkedBackFlop = true;
             applyAction(ai, "check");
             return;
           }
 
-          // Continuation Bet (C-Bet) on Flop/Turn by Pre-flop Aggressor
+          // Range C-Bet on Flop/Turn by PFA (higher on dry boards heads-up, tighter multiway)
           const cbetChance = isPFA && (state.phase === "FLOP" || state.phase === "TURN")
-            ? (texture.wetness < 0.45 ? 0.80 : 0.48) * diff.cbetSkill
+            ? (texture.wetness < 0.42 ? (isMultiway ? 0.50 : 0.84) : (isMultiway ? 0.34 : 0.52)) * diff.cbetSkill
             : 0;
-          const wantsCbet = cbetChance > 0 && Math.random() < cbetChance;
+          const wantsCbet = cbetChance > 0 && (hTier !== "AIR" || !isMultiway) && Math.random() < cbetChance;
 
-          // Surprise Donk-bet by Floater / Tricky profiles on Flop/Turn
-          const wantsDonkBet = !isPFA && (state.phase === "FLOP" || state.phase === "TURN") && perceived > 0.52 && Math.random() < ((prof.floatRate || 0.18) * 0.55);
+          // Surprise Donk-Bet on favorable low/connected boards
+          const wantsDonkBet = !isPFA && (state.phase === "FLOP" || state.phase === "TURN") && (isMonsterHand || hTier === "STRONG" || hTier === "STRONG_DRAW") && Math.random() < ((prof.floatRate || 0.20) * 0.48);
 
-          // Thin value bet on River by Pro players
-          const thinRiverValue = state.phase === "RIVER" && perceived >= 0.56 && perceived < 0.70 && diff.boardAware >= 0.8;
+          // Thin River Value Bet (Strong or good Medium hand when board is safe)
+          const thinRiverValue = state.phase === "RIVER" && !isDangerBoard && (hTier === "STRONG" || (hTier === "MEDIUM" && !isMultiway && perceived >= 0.56)) && diff.boardAware >= 0.8;
 
-          const valueBetThresh = state.phase === "PREFLOP"
-            ? 0.48 + gTight * 0.16 - posAdj * diff.posWeight
-            : 0.54 + gTight * 0.12 - (diff.boardAware * 0.04);
+          // Pot-Control Check with Medium Showdown hands (TPWK / 2nd Pair)
+          const wantsPotControl = hTier === "MEDIUM" && !wantsCbet && !thinRiverValue && Math.random() < (0.62 + gTrap * 0.25);
 
-          const deceptiveCheck = state.phase !== "PREFLOP" && state.phase !== "RIVER" && perceived > 0.58 && perceived < 0.74 && Math.random() < (0.16 + gTrap * 0.36);
+          const wantsValueBet = isMonsterHand || (hTier === "STRONG" && (!isDangerBoard || state.phase !== "RIVER"));
 
-          if (canRaise && !deceptiveCheck && (perceived > valueBetThresh || thinRiverValue || wantsCbet || wantsDonkBet || (wantsBluff && Math.random() < gAggr + 0.18))) {
+          if (canRaise && !wantsPotControl && (wantsValueBet || thinRiverValue || wantsCbet || wantsDonkBet || (wantsBluff && Math.random() < gAggr + 0.16))) {
             let sizing = baseSizing;
-            if (state.phase !== "PREFLOP" && !wantsOverbet && !wantsLowSprJam) {
-              if (thinRiverValue) {
-                sizing = state.pot * (0.40 + Math.random() * 0.12); // Surgical thin value bet
-              } else if ((wantsCbet || wantsDonkBet) && perceived < 0.64 && texture.wetness < 0.45) {
-                sizing = state.pot * (0.33 + Math.random() * 0.10); // Dry range C-bet
-              } else if (perceived > 0.82 || wantsRiverPolarBluff) {
+            if (!wantsOverbet && !wantsLowSprJam) {
+              if (thinRiverValue && hTier !== "NUTS" && hTier !== "MONSTER") {
+                sizing = state.pot * (0.38 + Math.random() * 0.14); // Surgical thin River value
+              } else if ((wantsCbet || wantsDelayedCbet) && (hTier === "AIR" || hTier === "MEDIUM" || hTier === "WEAK_PAIR") && texture.wetness < 0.45) {
+                sizing = state.pot * (0.33 + Math.random() * 0.10); // Dry Range C-Bet 1/3 Pot
+              } else if (isMonsterHand || wantsRiverPolarBluff) {
                 sizing = state.pot * (0.72 + wetSizingBonus * 0.4);
               }
             }
             ai._floatedFlop = false;
-            const betAmt = roundChip(Math.max(state.config.bb, sizing));
-            applyAction(ai, "raise", betAmt);
+            ai._checkedBackFlop = false;
+            ai._barreledStreets = (ai._barreledStreets || 0) + 1;
+            applyAction(ai, "raise", clampAiRaise(sizing));
             return;
           }
 
-          // Mark trap flag if checking a strong draw or medium-strong hand OOP
-          if (state.phase !== "PREFLOP" && (perceived > 0.66 || draws.strongDraw) && Math.random() < (prof.checkRaiseRate || 0.26)) {
+          if (state.phase === "FLOP" && isPFA) ai._checkedBackFlop = true;
+          if (!isIP && (isMonsterHand || hTier === "STRONG" || hTier === "STRONG_DRAW") && Math.random() < (prof.checkRaiseRate || 0.28)) {
             ai._checkedToTrap = true;
           }
           applyAction(ai, "check");
           return;
         }
 
-        /* ---------- BRANCH B: FACING A BET (FOLD, CALL, OR RAISE) ---------- */
-        const drawBonus = draws.strongDraw ? 0.12 * diff.semiBluffSkill : (draws.hasGutshot ? 0.04 * diff.semiBluffSkill : 0);
-        // MDF defense adjustment: Pro AIs defend closer to pot odds with blockers so Hero cannot auto-profit by bluffing
-        const mdfBonus = (diff.boardAware >= 0.85 && blockers.highPairBlocker && mdf >= 0.5) ? 0.035 : 0;
-        const effectiveThreshold = Math.max(
-          0.08,
-          potOdds + (gTight - 0.5) * 0.12 - prof.callLoose * 0.08 + exploit.callDownDelta - drawBonus - mdfBonus
-        );
+        /* ---------- POST-FLOP BRANCH B: FACING A BET / RAISE (toCall > 0) ---------- */
+        const potBeforeBet = Math.max(state.config.bb, state.pot - toCall);
+        const betPctPot = toCall / potBeforeBet;
 
-        // Spring Check-Raise Trap! (Value or Semi-bluff)
-        if (canRaise && ai._checkedToTrap && (perceived > 0.64 || draws.strongDraw) && Math.random() < ((prof.checkRaiseRate || 0.28) + 0.38)) {
+        // 1. Spring Check-Raise Trap! (Value Monster or Combo Draw Semi-Bluff)
+        if (canRaise && ai._checkedToTrap && (isMonsterHand || hTier === "STRONG_DRAW" || (hTier === "STRONG" && !isDangerBoard)) && Math.random() < ((prof.checkRaiseRate || 0.30) + 0.38)) {
           ai._checkedToTrap = false;
-          const crTarget = roundChip(Math.max(minRaiseTo, state.currentBet * (2.6 + Math.random() * 0.5)));
-          applyAction(ai, "raise", crTarget);
+          ai._barreledStreets = (ai._barreledStreets || 0) + 1;
+          applyAction(ai, "raise", clampAiRaise(state.currentBet * (2.6 + Math.random() * 0.5)));
           return;
         }
         ai._checkedToTrap = false;
 
-        // Value Raise / 3-Bet / Low-SPR Shove
-        const raiseThreshold = Math.max(0.65, potOdds + 0.22 - (isLatePos ? 0.035 * diff.posWeight : 0));
-        if (canRaise && !shouldTrap && (perceived > raiseThreshold || wantsLowSprJam) && Math.random() < Math.min(0.96, gAggr + 0.14 * diff.boardAware)) {
-          const raiseTarget = roundChip(Math.max(minRaiseTo, state.currentBet + Math.max(baseSizing, state.minRaise)));
-          applyAction(ai, "raise", raiseTarget);
+        // 2. Monster / Nuts / Low-SPR Value Raise
+        if (canRaise && !shouldTrap && (isMonsterHand || wantsLowSprJam || (hTier === "STRONG" && !isDangerBoard && betPctPot <= 0.55 && state.phase !== "RIVER" && Math.random() < gAggr * 0.55))) {
+          if (Math.random() < Math.min(0.96, gAggr + 0.15 * diff.boardAware)) {
+            ai._barreledStreets = (ai._barreledStreets || 0) + 1;
+            applyAction(ai, "raise", wantsLowSprJam ? maxTotal : clampAiRaise(state.currentBet + Math.max(baseSizing, state.minRaise)));
+            return;
+          }
+        }
+
+        // 3. Semi-Bluff Raise (Combo Draws) or Polarized River Blocker Raise
+        if (canRaise && (
+          (hTier === "STRONG_DRAW" && draws.outs >= 12 && state.phase === "FLOP" && Math.random() < (0.45 + gAggr * 0.3)) ||
+          (wantsBlockerBluff && betPctPot <= 0.75 && Math.random() < (prof.blockerBluffRate || 0.32) * 0.7) ||
+          (wantsScareBluff && betPctPot <= 0.55 && Math.random() < gAggr * 0.35)
+        )) {
+          ai._barreledStreets = (ai._barreledStreets || 0) + 1;
+          applyAction(ai, "raise", clampAiRaise(state.currentBet * (2.4 + Math.random() * 0.5)));
           return;
         }
 
-        // Semi-bluff Raise / 3-Bet Bluff / Blocker Raise
-        if (canRaise && (wantsSemiBluff || wantsScareBluff || wantsBlockerBluff || (wantsBluff && toCall <= state.pot * 0.55)) && Math.random() < (gAggr * 0.48 + 0.14 * diff.semiBluffSkill)) {
-          const bluffMult = state.phase === "PREFLOP" ? (2.7 + Math.random() * 0.5) : (2.3 + Math.random() * 0.5);
-          const bluffTarget = roundChip(Math.max(minRaiseTo, state.currentBet * bluffMult));
-          applyAction(ai, "raise", bluffTarget);
-          return;
+        // 4. Disciplined Hero Fold on 4-Flush / 4-Straight Danger Boards vs Heavy Bet!
+        if (isDangerBoard && diff.boardAware >= 0.8 && hTier !== "NUTS" && hTier !== "MONSTER" && betPctPot >= 0.65) {
+          if (hTier !== "STRONG" || Math.random() < 0.78) {
+            applyAction(ai, "fold");
+            return;
+          }
         }
 
-        // Flop Float: Call a small/medium Flop bet with intent to steal on Turn!
-        if (state.phase === "FLOP" && toCall <= state.pot * 0.55 && perceived >= 0.25 && Math.random() < ((prof.floatRate || 0.22) * diff.boardAware)) {
+        // 5. Hand-Class Aware Call / Bluff-Catch / Float Decision
+        if (isMonsterHand) {
+          applyAction(ai, "call");
+          return;
+        }
+        if (hTier === "STRONG") {
+          if (!isDangerBoard || betPctPot <= 0.6 || potOdds <= 0.32) {
+            applyAction(ai, "call");
+            return;
+          }
+        }
+        if (hTier === "STRONG_DRAW" && state.phase !== "RIVER") {
+          const drawPct = state.phase === "FLOP" ? (draws.outs * 0.04) : (draws.outs * 0.022);
+          if (drawPct + (spr >= 2.2 ? 0.09 : 0) >= potOdds) {
+            applyAction(ai, "call");
+            return;
+          }
+        }
+        if (hTier === "MEDIUM") {
+          const mdfBoost = (blockers.highPairBlocker && mdf >= 0.48) ? 0.05 : 0;
+          if (!isDangerBoard && (betPctPot <= 0.68 || perceived + mdfBoost + prof.callLoose * 0.08 >= potOdds)) {
+            if (state.phase !== "RIVER" || betPctPot <= 0.85 || Math.random() < (0.45 + prof.callLoose * 0.5 + exploit.callDownDelta * -1)) {
+              applyAction(ai, "call");
+              return;
+            }
+          }
+        }
+
+        // 6. Flop Float in Position vs Small/Medium C-Bet!
+        if (state.phase === "FLOP" && isIP && !isMultiway && betPctPot <= 0.52 && (hTier === "DRAW" || hTier === "WEAK_PAIR") && Math.random() < ((prof.floatRate || 0.26) * diff.boardAware)) {
           ai._floatedFlop = true;
           applyAction(ai, "call");
           return;
         }
 
-        // Call if equity + implied odds + MDF beat threshold (or cheap BB defense)
-        const cheapDefend = toCall <= state.config.bb && perceived > (0.26 - 0.04 * diff.posWeight);
-        if (perceived >= effectiveThreshold || cheapDefend) {
+        // Final math check for marginal calls
+        const drawBonus = draws.hasGutshot ? 0.04 * diff.semiBluffSkill : 0;
+        const effectiveThreshold = Math.max(0.12, potOdds + (gTight - 0.5) * 0.14 - prof.callLoose * 0.08 + exploit.callDownDelta - drawBonus + (isMultiway ? 0.05 : 0));
+        if (hTier !== "AIR" && perceived >= effectiveThreshold) {
           applyAction(ai, "call");
           return;
         }
@@ -4586,6 +4806,12 @@
         if (rel === 1) return "SB";
         if (rel === 2) return "BB";
         if (rel === n - 1) return "CO";
+        if (n >= 8) {
+          if (rel === 3) return "UTG";
+          if (rel === 4) return "UTG+1";
+          if (rel === 5) return "LJ";
+          if (rel === 6) return "HJ";
+        }
         if (rel === 3) return "UTG";
         return "MP";
       }
@@ -4717,7 +4943,7 @@
         }
 
         const isTightAgg = !!(aggressor && !aggressor.isHuman && (
-          aggPos === "UTG" || aggPos === "MP" || (aggressor.profile && aggressor.profile.tightness >= 0.52)
+          aggPos === "UTG" || aggPos === "UTG+1" || aggPos === "LJ" || aggPos === "MP" || (aggressor.profile && aggressor.profile.tightness >= 0.52)
         ));
         const isLooseAgg = !!(aggressor && !aggressor.isHuman && (
           aggPos === "BTN" || aggPos === "CO" || aggPos === "SB" || (aggressor.profile && aggressor.profile.aggression >= 0.72)
@@ -5047,9 +5273,10 @@
             }
           } else if (pfSpot.spot === "RFI" || pfSpot.spot === "VS_LIMP") {
             const canOpenByPos =
-              (pos === "UTG" && pfHand.tier <= 3) ||
-              (pos === "MP" && (pfHand.tier <= 3 || (pfHand.tier === 4 && (pfHand.isPair || pfHand.hi >= 13)))) ||
-              (pos === "CO" && pfHand.tier <= 4) ||
+              (pos === "UTG" && (state.players.length >= 8 ? (pfHand.tier <= 2 || (pfHand.tier === 3 && (pfHand.isPair || pfHand.hi >= 13))) : pfHand.tier <= 3)) ||
+              (pos === "UTG+1" && pfHand.tier <= 3) ||
+              ((pos === "MP" || pos === "LJ") && (pfHand.tier <= 3 || (pfHand.tier === 4 && (pfHand.isPair || pfHand.hi >= 13)))) ||
+              ((pos === "HJ" || pos === "CO") && pfHand.tier <= 4) ||
               ((pos === "BTN" || pos === "BTN/SB" || pos === "SB") && pfHand.tier <= 5);
 
             villainRead = pfSpot.spot === "VS_LIMP"
@@ -5925,9 +6152,10 @@
 
       function renderAll() {
         elApp.classList.toggle("four-color", state.config.fourColor);
+        elApp.classList.toggle("table-8max", state.players.length === 8);
         const diffName = (AI_DIFFICULTY[state.config.difficulty] || AI_DIFFICULTY[4]).name;
         const apiTag = (state.api.enabled && state.api.apiKey.trim()) ? " • 🤖 API" : "";
-        elTableMeta.textContent = `$${state.config.sb}/$${state.config.bb} • Ván #${state.handNumber} • AI: ${diffName}${apiTag}`;
+        elTableMeta.textContent = `${state.players.length}P • $${state.config.sb}/$${state.config.bb} • #${state.handNumber} • ${diffName}${apiTag}`;
 
         if (state.pot !== state.lastPotRendered) {
           elPotAmount.textContent = `$${state.pot.toLocaleString("en-US")}`;
@@ -6079,17 +6307,9 @@
 
       /* ======================== POST-HAND ANALYSIS ENGINE ======================== */
       function getHeroPositionInfo() {
-        const n = state.players.length;
-        const rel = (0 - state.dealerIdx + n) % n;
-        if (n === 2) {
-          return rel === 0 ? { label: "BTN/SB", isLate: true } : { label: "BB", isLate: false };
-        }
-        if (rel === 0) return { label: "BTN", isLate: true };
-        if (rel === 1) return { label: "SB", isLate: false };
-        if (rel === 2) return { label: "BB", isLate: false };
-        if (rel === n - 1) return { label: "CO", isLate: true };
-        if (rel === 3) return { label: "UTG", isLate: false };
-        return { label: "MP", isLate: false };
+        const label = getPlayerPositionLabel(0);
+        const isLate = label === "BTN" || label === "BTN/SB" || label === "CO";
+        return { label, isLate };
       }
 
       function evaluateHeroDecision(d) {
@@ -6815,7 +7035,7 @@
           if ([1, 2, 3, 4, 5].includes(saved.config.difficulty)) {
             state.config.difficulty = (!saved.proUpgradeV1 && saved.config.difficulty < 4) ? 4 : saved.config.difficulty;
           }
-          if ([2, 4, 6].includes(saved.config.playerCount)) state.config.playerCount = saved.config.playerCount;
+          if ([2, 4, 6, 8].includes(saved.config.playerCount)) state.config.playerCount = saved.config.playerCount;
           if (typeof saved.config.fourColor === "boolean") state.config.fourColor = saved.config.fourColor;
           if (typeof saved.config.aiDelay === "number") state.config.aiDelay = saved.config.aiDelay;
           if (typeof saved.config.autoNext === "boolean") state.config.autoNext = saved.config.autoNext;
